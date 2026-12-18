@@ -1,12 +1,12 @@
-# NEXORA — full stack. `docker compose up --build` then open http://localhost:8080
+# NexSight — full stack. `docker compose up --build` then open http://localhost:8080
 # Defaults run DEMONSTRATION mode (synthetic data, no Microsoft credentials). See .env.example and docs/DEPLOYMENT.md.
 x-backend: &backend
   build: ./backend
   env_file: .env
   environment:
-    NEXORA_DATABASE_URL: postgresql+psycopg://nexora:${POSTGRES_PASSWORD:-nexora}@db:5432/nexora
-    NEXORA_REDIS_URL: redis://redis:6379/0
-    NEXORA_TASK_BACKEND: celery
+    NEXSIGHT_DATABASE_URL: postgresql+psycopg://nexsight:${POSTGRES_PASSWORD:-nexsight}@db:5432/nexsight
+    NEXSIGHT_REDIS_URL: redis://redis:6379/0
+    NEXSIGHT_TASK_BACKEND: celery
   depends_on:
     db: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -16,11 +16,11 @@ services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: nexora
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexora}
-      POSTGRES_DB: nexora
+      POSTGRES_USER: nexsight
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexsight}
+      POSTGRES_DB: nexsight
     volumes: [pgdata:/var/lib/postgresql/data]
-    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexora"], interval: 5s, retries: 20 }
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexsight"], interval: 5s, retries: 20 }
     restart: unless-stopped
 
   redis:

@@ -5,14 +5,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_prefix="NEXORA_", extra="ignore")
+    model_config = SettingsConfigDict(env_file=".env", env_prefix="NEXSIGHT_", extra="ignore")
 
     env: str = "development"  # development | production | test
-    app_name: str = "NEXORA"
+    app_name: str = "NexSight"
     frontend_url: str = "http://localhost:5173"
     public_api_url: str = "http://localhost:8000"  # externally reachable URL (Graph webhooks, OAuth redirect)
 
-    database_url: str = "postgresql+psycopg://nexora:nexora@localhost:5432/nexora"
+    database_url: str = "postgresql+psycopg://nexsight:nexsight@localhost:5432/nexsight"
     redis_url: str = "redis://localhost:6379/0"
     # "celery" dispatches jobs to Celery workers; "inline" runs them in-process (dev/test without a worker)
     task_backend: str = "inline"
@@ -51,7 +51,7 @@ class Settings(BaseSettings):
 
     # Privacy
     message_retention_days: int = 180
-    institution_email_domains: str = "nexora-demo.edu"
+    institution_email_domains: str = "nexsight-demo.edu"
     # Identifies student accounts among synchronised Teams members (matched against UPN/email)
     student_upn_regex: str = r"(^\d{4,}|\.stu@|@students?\.)"
     initial_sync_days: int = 60
@@ -78,13 +78,13 @@ def get_settings() -> Settings:
     s = Settings()
     if s.is_production:
         if s.demo_mode:
-            raise RuntimeError("NEXORA_DEMO_MODE must be false in production")
+            raise RuntimeError("NEXSIGHT_DEMO_MODE must be false in production")
         if s.secret_key.startswith("dev-insecure"):
-            raise RuntimeError("Set NEXORA_SECRET_KEY in production")
+            raise RuntimeError("Set NEXSIGHT_SECRET_KEY in production")
         if not s.token_encryption_key:
-            raise RuntimeError("Set NEXORA_TOKEN_ENCRYPTION_KEY in production")
+            raise RuntimeError("Set NEXSIGHT_TOKEN_ENCRYPTION_KEY in production")
         if not s.cookie_secure:
-            raise RuntimeError("NEXORA_COOKIE_SECURE must be true in production (HTTPS only)")
+            raise RuntimeError("NEXSIGHT_COOKIE_SECURE must be true in production (HTTPS only)")
         if s.ms_configured and s.graph_webhook_client_state.startswith("change-me"):
-            raise RuntimeError("Set NEXORA_GRAPH_WEBHOOK_CLIENT_STATE to a random value in production")
+            raise RuntimeError("Set NEXSIGHT_GRAPH_WEBHOOK_CLIENT_STATE to a random value in production")
     return s

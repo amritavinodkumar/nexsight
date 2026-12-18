@@ -7,18 +7,18 @@ is unsafe.
 
 | Variable | Production value |
 |---|---|
-| `NEXORA_ENV` | `production` |
-| `NEXORA_DEMO_MODE` | `false` (guarded) |
-| `NEXORA_SECRET_KEY` | 48+ random bytes (guarded) |
-| `NEXORA_TOKEN_ENCRYPTION_KEY` | Fernet key (guarded) |
-| `NEXORA_COOKIE_SECURE` | `true` (guarded) |
-| `NEXORA_PUBLIC_API_URL` / `NEXORA_FRONTEND_URL` | Your public HTTPS origin, e.g. `https://nexora.example.edu` |
-| `NEXORA_MS_TENANT_ID`, `NEXORA_MS_CLIENT_ID`, `NEXORA_MS_CLIENT_SECRET` | From the app registration (see MICROSOFT_INTEGRATION.md) |
-| `NEXORA_GRAPH_WEBHOOK_CLIENT_STATE` | Random string (guarded when Microsoft is configured) |
-| `NEXORA_DATABASE_URL` | Managed PostgreSQL 16 with the `vector` extension available |
-| `NEXORA_REDIS_URL` | Managed Redis |
-| `NEXORA_TASK_BACKEND` | `celery` |
-| `NEXORA_INSTITUTION_EMAIL_DOMAINS`, `NEXORA_STUDENT_UPN_REGEX` | Your domains and student account pattern (used to tell students from staff) |
+| `NEXSIGHT_ENV` | `production` |
+| `NEXSIGHT_DEMO_MODE` | `false` (guarded) |
+| `NEXSIGHT_SECRET_KEY` | 48+ random bytes (guarded) |
+| `NEXSIGHT_TOKEN_ENCRYPTION_KEY` | Fernet key (guarded) |
+| `NEXSIGHT_COOKIE_SECURE` | `true` (guarded) |
+| `NEXSIGHT_PUBLIC_API_URL` / `NEXSIGHT_FRONTEND_URL` | Your public HTTPS origin, e.g. `https://nexsight.example.edu` |
+| `NEXSIGHT_MS_TENANT_ID`, `NEXSIGHT_MS_CLIENT_ID`, `NEXSIGHT_MS_CLIENT_SECRET` | From the app registration (see MICROSOFT_INTEGRATION.md) |
+| `NEXSIGHT_GRAPH_WEBHOOK_CLIENT_STATE` | Random string (guarded when Microsoft is configured) |
+| `NEXSIGHT_DATABASE_URL` | Managed PostgreSQL 16 with the `vector` extension available |
+| `NEXSIGHT_REDIS_URL` | Managed Redis |
+| `NEXSIGHT_TASK_BACKEND` | `celery` |
+| `NEXSIGHT_INSTITUTION_EMAIL_DOMAINS`, `NEXSIGHT_STUDENT_UPN_REGEX` | Your domains and student account pattern (used to tell students from staff) |
 
 Keep secrets in a secret manager (Azure Key Vault, AWS Secrets Manager, GCP Secret Manager) injected as
 environment variables. Never bake them into images.
@@ -46,7 +46,7 @@ docker compose up -d --build
 
 Put a TLS-terminating reverse proxy (Caddy, Traefik, or an nginx with certbot) in front of port 8080, or change
 the `web` port mapping. Remove the `seed-demo --if-empty` step from the `api` command once demo mode is off. It
-is already a no-op when `NEXORA_DEMO_MODE=false`.
+is already a no-op when `NEXSIGHT_DEMO_MODE=false`.
 
 ## Azure (natural fit for a Teams-centric deployment)
 
@@ -83,7 +83,7 @@ or point `proxy_pass` at the `api` Service. Use readiness and liveness probes on
 - Initialise with `python -m app.cli init`. It is idempotent: it creates the `vector` extension and the tables.
 - **Before the first schema change in production, adopt Alembic.** Generate a baseline migration from the
   current models and use migrations from then on. The repository ships `create_all` for initial set-up only.
-- Back up with managed point-in-time restore. The token cache is encrypted with `NEXORA_TOKEN_ENCRYPTION_KEY`;
+- Back up with managed point-in-time restore. The token cache is encrypted with `NEXSIGHT_TOKEN_ENCRYPTION_KEY`;
   back up that key separately, because losing it only forces users to sign in again.
 - Changing the embedding provider or dimension requires re-embedding: `python -m app.cli process --full`.
 
@@ -106,7 +106,7 @@ or point `proxy_pass` at the `api` Service. Use readiness and liveness probes on
 2. Response headers on `/` include `Content-Security-Policy` and `X-Frame-Options: DENY`.
 3. Sign in with a test account for each role you use and compare the experience with the README's role table.
 4. Connect one Team and confirm a sync run appears with message counts, and that the worker logs show
-   `nexora.sync_source … succeeded`.
+   `nexsight.sync_source … succeeded`.
 5. Confirm that `docker compose logs beat` (or your platform's equivalent) shows the schedule running.
 
 ## What was verified in this repository

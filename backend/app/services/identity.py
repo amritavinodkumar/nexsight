@@ -3,7 +3,7 @@
 Sources, in order of precedence (all are combined):
   1. Entra ID app roles   (token `roles` claim; values configured in the app registration manifest)
   2. Entra ID security groups mapped by an administrator (GroupRoleMapping)
-  3. Administrator assignments made in NEXORA (UserRole.source == "admin"), which persist across sign-ins
+  3. Administrator assignments made in NexSight (UserRole.source == "admin"), which persist across sign-ins
 Entra-derived roles/scopes are re-evaluated on every sign-in so revocations in Entra take effect.
 """
 from sqlalchemy import select, delete

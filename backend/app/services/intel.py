@@ -1,4 +1,4 @@
-"""Scoped intelligence queries shared by dashboards, analytics, NEXORA AI and reports.
+"""Scoped intelligence queries shared by dashboards, analytics, NexSight AI and reports.
 Every function takes an AccessScope and applies it inside the SQL query."""
 from __future__ import annotations
 from collections import Counter, defaultdict
@@ -325,7 +325,7 @@ def class_breakdown(db: Session, scope: AccessScope, days: int = 30) -> list[dic
 
 
 def faculty_response_patterns(db: Session, scope: AccessScope, days: int = 30) -> list[dict]:
-    """Descriptive only. Response time depends on many factors (timetables, leave, channel choice); NEXORA never
+    """Descriptive only. Response time depends on many factors (timetables, leave, channel choice); NexSight never
     interprets a delay as negligence."""
     qs = queries(db, scope, days=days, limit=5000)
     by: dict[str, list] = defaultdict(list)

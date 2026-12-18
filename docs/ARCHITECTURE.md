@@ -18,7 +18,7 @@
 | UI | React 18, TypeScript, Vite, Tailwind (CSS-variable tokens), TanStack Query, Recharts, Lucide | Role-adaptive navigation and dashboards; light and dark themes; keyboard palette (⌘K) and assistant (⌘J) |
 | API | FastAPI, Pydantic v2, SQLAlchemy 2 | Server-side sessions, CSRF, capability dependencies, scope-filtered queries |
 | Data | PostgreSQL 16 + pgvector | `vector(384)` embeddings with cosine search (`<=>`); falls back to JSON outside PostgreSQL |
-| Jobs | Celery + Redis (`NEXORA_TASK_BACKEND=celery`), or in-process threads (`inline`) | Same `dispatch()` call either way |
+| Jobs | Celery + Redis (`NEXSIGHT_TASK_BACKEND=celery`), or in-process threads (`inline`) | Same `dispatch()` call either way |
 | Identity | MSAL Python | Token cache encrypted at rest (Fernet), stored per user |
 | AI | Built-in local engine; optional LLM (Anthropic, OpenAI, Azure OpenAI) for answer phrasing | Retrieval and authorization never depend on the LLM |
 
@@ -41,7 +41,7 @@ cli.py     management commands
 
 On every Microsoft sign-in, `services.identity.resolve_identity` rebuilds the user's Entra-derived grants:
 
-1. **App roles** in the ID token (`roles` claim, e.g. `Nexora.HOD`) map to NEXORA roles through `Role.entra_app_role`.
+1. **App roles** in the ID token (`roles` claim, e.g. `NexSight.HOD`) map to NexSight roles through `Role.entra_app_role`.
 2. **Security groups** (`groups` claim, or a `transitiveMemberOf` lookup when the token signals group overage)
    map through `GroupRoleMapping` to a role plus an optional department/division scope and relation
    (head, member, coordinator, welfare).
@@ -104,7 +104,7 @@ schema change; see DEPLOYMENT.md.
    - *conversational*.
 
    The resulting `student_queries` rows are routed to the teacher responsible for the class. Teachers set
-   pending, follow-up, answered or resolved; NEXORA never replies for them.
+   pending, follow-up, answered or resolved; NexSight never replies for them.
 3. **FAQ grouping** finds questions asked repeatedly, for a single clarification post.
 4. **Silent Signals:** greedy centroid clustering of concern messages over a feature-hashing embedding
    (unigrams, bigrams, char-trigrams and a concept layer; threshold 0.34, compatible category pairs). It
@@ -145,12 +145,12 @@ and low 10d.
 | Channel messages | `/teams/{id}/channels/{id}/messages/delta` | First run filtered to `lastModifiedDateTime gt now-60d` (never full history); later runs follow the stored `@odata.deltaLink`. Replies are refreshed for changed roots and threads active in the last 14 days. |
 | Chats (delegated only) | `/me/chats`, `/chats/{id}/messages` | Watermark on `lastModifiedDateTime` with `$orderby desc`. 1:1 chats are opt-in per source. |
 | Meeting transcripts | `/users/{organizer}/onlineMeetings/getAllTranscripts(...)` + `/content?$format=text/vtt` | Window from `startDateTime`; VTT parsed per speaker turn |
-| Membership | `/teams/{id}/members`, private/shared channel `/members` | Replaced each run; removal in Teams removes access in NEXORA |
+| Membership | `/teams/{id}/members`, private/shared channel `/members` | Replaced each run; removal in Teams removes access in NexSight |
 
 Messages are keyed by `"<conversation graph id>|<message id>"` (unique), so re-delivery updates rows instead of
 duplicating them. Edits and deletions are applied. `GraphClient` follows `@odata.nextLink`, honours `Retry-After`
 on 429/503/504 and backs off on transport errors. Every run writes a `sync_runs` row with counts and a log that
 is visible under Administration → Data sources. Triggers: manual, scheduled (beat, every
-`NEXORA_SYNC_INTERVAL_MINUTES`) and webhook (change notifications enqueue a delta sync for that source).
+`NEXSIGHT_SYNC_INTERVAL_MINUTES`) and webhook (change notifications enqueue a delta sync for that source).
 
 Demonstration sources never call Microsoft; "Re-run analysis" re-runs the pipeline over the synthetic records.

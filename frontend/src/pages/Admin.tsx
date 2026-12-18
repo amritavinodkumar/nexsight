@@ -159,7 +159,7 @@ function GroupsTab({ meta }: { meta: Meta }) {
           <Field label="Division"><select className="input" value={f.division_id} onChange={(e) => setF({ ...f, division_id: e.target.value })}><option value="">—</option>{meta.divisions.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
           {add.error && <p className="text-xs text-rose">{(add.error as Error).message}</p>}
           <button className="btn-primary w-full" disabled={!/^[0-9a-fA-F-]{36}$/.test(f.entra_group_id) || !f.group_name || add.isPending} onClick={() => add.mutate()}><Plus size={14} />Add mapping</button>
-          <p className="text-2xs text-faint">Requires the <code>groups</code> claim in the ID token (configure under Token configuration). Users in more than 150/200 groups receive an overage claim; NEXORA then reads memberships through Graph.</p>
+          <p className="text-2xs text-faint">Requires the <code>groups</code> claim in the ID token (configure under Token configuration). Users in more than 150/200 groups receive an overage claim; NexSight then reads memberships through Graph.</p>
         </div>
       </Panel>
     </div>
@@ -219,7 +219,7 @@ function SourcesTab({ meta }: { meta: Meta }) {
       <Panel eyebrow="Microsoft Teams" title="Data sources" action={<div className="flex gap-2">
         {me?.demo_mode && <button className="btn-ghost text-xs" disabled={reset.isPending} onClick={() => confirm("Rebuild all demonstration data? Live data is untouched.") && reset.mutate()}><RotateCcw size={13} />{reset.isPending ? "Rebuilding…" : "Reset demo data"}</button>}
         <button className="btn-primary text-xs" disabled={!meta.microsoft_configured} title={meta.microsoft_configured ? "" : "Configure Microsoft Entra ID first"} onClick={() => setOpen(true)}><Plus size={13} />Connect source</button></div>}>
-        {!meta.microsoft_configured && <div className="mb-4"><Note tone="amber">Live sources need a Microsoft Entra app registration (see docs/MICROSOFT_INTEGRATION.md). Until then, only the clearly-labelled demonstration source exists — NEXORA never presents simulated data as live Teams data.</Note></div>}
+        {!meta.microsoft_configured && <div className="mb-4"><Note tone="amber">Live sources need a Microsoft Entra app registration (see docs/MICROSOFT_INTEGRATION.md). Until then, only the clearly-labelled demonstration source exists — NexSight never presents simulated data as live Teams data.</Note></div>}
         {src.isLoading ? <PageSkeleton /> : src.data && src.data.length ? (
           <div className="grid gap-3 lg:grid-cols-2">{src.data.map((s) => (
             <div key={s.id} className="rounded-xl border border-line p-4">
@@ -253,7 +253,7 @@ function SourcesTab({ meta }: { meta: Meta }) {
 
       <Panel eyebrow="Access policy" title="Conversations" pad={false}>
         <div className="px-5 pt-3 pb-1"><Note>
-          <b>members</b>: raw messages readable only by members. <b>members_and_scope</b>: also readable by leaders whose scope covers the department (standard channels synchronised with application access only). <b>insights_only</b>: nobody reads raw text in NEXORA; it contributes only anonymised aggregates.
+          <b>members</b>: raw messages readable only by members. <b>members_and_scope</b>: also readable by leaders whose scope covers the department (standard channels synchronised with application access only). <b>insights_only</b>: nobody reads raw text in NexSight; it contributes only anonymised aggregates.
         </Note></div>
         {convs.data ? (
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-2xs uppercase tracking-wider text-faint"><tr className="border-b border-line">

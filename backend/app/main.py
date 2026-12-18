@@ -8,7 +8,7 @@ from .api import auth, me, dashboard, workflows, insights, admin, graph_webhook
 
 settings = get_settings()
 logging.basicConfig(level=logging.INFO)
-app = FastAPI(title="NEXORA API", version="1.0.0",
+app = FastAPI(title="NexSight API", version="1.0.0",
               docs_url="/api/docs" if not settings.is_production else None, openapi_url="/api/openapi.json")
 app.add_middleware(CORSMiddleware, allow_origins=[settings.frontend_url], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["content-type", "x-csrf-token"])

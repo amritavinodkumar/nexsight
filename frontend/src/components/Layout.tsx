@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { LayoutDashboard, Activity, MessagesSquare, HelpCircle, Radar, KanbanSquare, Building2, ShieldAlert, Sparkles,
-  FileText, Bell, Settings, Wrench, Search, Sun, Moon, LogOut, FlaskConical, Command, ChevronRight, Radio } from "lucide-react";
+  FileText, Bell, Settings, Wrench, Search, Sun, Moon, LogOut, FlaskConical, Command, ChevronRight, ChevronDown, Radio,
+  MoreVertical, CalendarDays, X } from "lucide-react";
 import { api, qs } from "../lib/api";
 import { useApp, useMe } from "../lib/app";
-import { Avatar, Badge, Drawer, Skeleton } from "./ui";
+import { Avatar, Drawer, Skeleton } from "./ui";
 import { AssistantPanel } from "../pages/Assistant";
 import { DrillPanel } from "./Drill";
+import { Backdrop } from "./Backdrop";
 
 const ICONS: Record<string, typeof LayoutDashboard> = {
   overview: LayoutDashboard, pulse: Activity, conversations: MessagesSquare, queries: HelpCircle, signals: Radar,
@@ -25,11 +27,15 @@ const LENS: Record<string, string> = {
   institution: "Institution lens", division: "Division lens", department: "Department lens", teacher: "Faculty workspace",
   welfare: "Welfare desk", operations: "Operations desk", it: "Platform administration", unverified: "Awaiting verification",
 };
-
+/** Which destinations earn a pill in the top bar, in priority order; the rest live under "More". */
+const PILL_PRIORITY = ["queries", "signals", "issues", "security", "pulse", "admin", "departments", "conversations", "reports"];
+const SHELL_KEYS = new Set(["assistant", "notifications", "settings"]);
+const PERIOD_PAGES = ["/", "/pulse", "/departments"];
 export function Layout({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
   const { theme, toggleTheme, days, setDays, assistantOpen, setAssistantOpen, drill, setDrill } = useApp();
   const [palette, setPalette] = useState(false);
+  const [menu, setMenu] = useState(false);
   const nav = useNavigate();
   const qc = useQueryClient();
   const loc = useLocation();
@@ -46,110 +52,76 @@ export function Layout({ children }: { children: ReactNode }) {
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [assistantOpen, me, setAssistantOpen]);
+  useEffect(() => { setMenu(false); }, [loc.pathname]);
 
   if (!me) return null;
   const navKeys = new Set(me.nav.map((n) => n.key));
   const mode = health.data?.data_mode.label;
-  const scopeText = me.scope.insight_scope === "institution" ? "All departments"
-    : me.departments.filter((d) => ["head", "coordinator"].includes(d.relation)).map((d) => d.code).join(" · ")
-      || (me.divisions.length ? me.divisions.map((d) => d.name).join(", ") : me.teaching.length ? `${me.teaching.length} teaching assignment${me.teaching.length > 1 ? "s" : ""}` : "Personal scope");
-
+  const scopeText = scopeLabel(me);
   const logout = async () => { await api.post("/api/auth/logout"); qc.clear(); nav("/login"); };
 
+  const routed = me.nav.filter((n) => !SHELL_KEYS.has(n.key));
+  const home = routed.find((n) => n.key === "overview");
+  const pills = [...(home ? [{ ...home, label: "Dashboard" }] : []),
+    ...PILL_PRIORITY.map((k) => routed.find((n) => n.key === k)).filter((n): n is NonNullable<typeof n> => !!n).slice(0, 3)];
+  const more = routed.filter((n) => !pills.some((p) => p.key === n.key));
+  const showPeriod = PERIOD_PAGES.some((p) => loc.pathname === p) || loc.pathname.startsWith("/departments");
+  const today = new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
   return (
-    <div className="flex h-full">
-      {/* ---------------------------------------------------------------- sidebar */}
-      <aside className="hidden md:flex w-[248px] shrink-0 flex-col border-r border-line bg-sunken/40">
-        <div className="flex items-center gap-2.5 px-5 h-16">
-          <Logo />
-          <div className="leading-none"><div className="font-display font-extrabold tracking-[0.18em] text-[15px]">NEXORA</div>
-            <div className="text-2xs text-faint mt-1">Institutional intelligence</div></div>
-        </div>
-        {/* identity lens */}
-        <div className="mx-3 mb-3 rounded-xl border border-line bg-surface p-3">
-          <div className="flex items-center gap-2.5">
-            <Avatar name={me.user.name} size={32} />
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold">{me.user.name}</div>
-              <div className="truncate text-2xs text-muted">{me.primary_role ?? "No role resolved"}</div>
-            </div>
-          </div>
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg bg-raised px-2 py-1.5">
-            <span className="text-2xs font-semibold text-lav">{LENS[me.experience]}</span>
-            <span className="truncate text-2xs text-muted" title={scopeText}>{scopeText}</span>
-          </div>
-        </div>
-        <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="Main">
-          {GROUPS.map((g) => {
-            const items = me.nav.filter((n) => g.keys.includes(n.key));
-            if (!items.length) return null;
-            return (
-              <div key={g.label} className="mb-3">
-                <div className="eyebrow px-2 mb-1.5 mt-2">{g.label}</div>
-                {items.map((n) => {
-                  const Icon = ICONS[n.key] ?? LayoutDashboard;
-                  if (n.key === "assistant") return (
-                    <button key={n.key} onClick={() => setAssistantOpen(true)}
-                      className="group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted hover:text-ink hover:bg-raised">
-                      <Icon size={16} className="text-lav" /><span>{n.label}</span>
-                      <kbd className="ml-auto text-2xs text-faint font-mono">⌘J</kbd>
-                    </button>);
-                  return (
-                    <NavLink key={n.key} to={n.path} end={n.path === "/"}
-                      className={({ isActive }) => clsx("relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors",
-                        isActive ? "bg-surface text-ink font-semibold shadow-sm border border-line" : "text-muted hover:text-ink hover:bg-raised border border-transparent")}>
-                      {({ isActive }) => (<>
-                        {isActive && <span className="absolute -left-3 top-2 bottom-2 w-[3px] rounded-r bg-lav" />}
-                        <Icon size={16} className={isActive ? "text-lav" : ""} /><span>{n.label}</span>
-                        {n.key === "notifications" && !!notif.data?.unread && <span className="ml-auto rounded-full bg-lav/15 px-1.5 text-2xs font-bold text-lav tabular">{notif.data.unread}</span>}
-                      </>)}
-                    </NavLink>);
-                })}
-              </div>);
-          })}
-        </nav>
-        <div className="border-t border-line p-3 flex items-center gap-1">
-          <button className="btn-ghost !px-2" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle light/dark">
-            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}</button>
-          <span className="text-2xs text-faint truncate flex-1">{me.auth_method === "demo" ? "Demo identity" : "Microsoft Entra ID"}</span>
-          <button className="btn-ghost !px-2" onClick={logout} aria-label="Sign out" title="Sign out"><LogOut size={15} /></button>
-        </div>
-      </aside>
-
-      {/* ---------------------------------------------------------------- main */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 shrink-0 flex items-center gap-3 border-b border-line px-4 md:px-6 bg-canvas/80 backdrop-blur sticky top-0 z-30">
-          <div className="md:hidden"><Logo /></div>
-          <button onClick={() => setPalette(true)} aria-label="Search" className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5 text-sm text-faint hover:border-line-strong sm:w-full sm:max-w-sm">
-            <Search size={15} /><span className="hidden sm:inline truncate">Search signals, issues, messages…</span>
-            <kbd className="ml-auto hidden sm:inline-flex items-center gap-0.5 rounded border border-line px-1.5 text-2xs font-mono"><Command size={10} />K</kbd>
-          </button>
-          <div className="ml-auto flex items-center gap-2">
-            {mode === "demonstration" && <Badge tone="amber" icon={<FlaskConical size={11} />} className="hidden sm:inline-flex">Demonstration data</Badge>}
-            {mode === "demonstration" && <Badge tone="amber" icon={<FlaskConical size={11} />} className="sm:hidden">Demo</Badge>}
-            {mode === "live" && <Badge tone="mint" icon={<Radio size={11} className="animate-pulseDot" />}>Live · Microsoft Teams</Badge>}
-            {mode === "mixed" && <Badge tone="amber">Live + demonstration</Badge>}
-            {["/", "/pulse", "/departments"].some((p) => loc.pathname === p || loc.pathname.startsWith("/departments")) && (
+    <div className="relative min-h-full">
+      <Backdrop />
+      <header className="relative z-30 mx-auto flex max-w-[1440px] items-center gap-2 px-4 pt-5 md:px-8">
+        {/* left cluster */}
+        <button onClick={() => setMenu(true)} className="icon-btn bg-ink text-canvas hover:bg-ink/85" aria-label="Open menu"><MoreVertical size={18} /></button>
+        <div className="glass hidden sm:flex h-10 items-center gap-2 rounded-full pl-3.5 pr-1.5 text-sm">
+          <CalendarDays size={15} className="text-muted" /><span className="whitespace-nowrap font-medium">{today}</span>
+          {showPeriod && (
+            <span className="relative ml-1">
               <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Time period"
-                className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs font-medium text-ink">
-                <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
-              </select>)}
-            {navKeys.has("notifications") && (
-              <NavLink to="/notifications" className="relative btn-ghost !p-2" aria-label="Notifications">
-                <Bell size={17} />{!!notif.data?.unread && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-rose ring-2 ring-canvas" />}
-              </NavLink>)}
-            {navKeys.has("assistant") && (
-              <button onClick={() => setAssistantOpen(true)} className="btn-primary !py-1.5"><Sparkles size={15} /><span className="hidden sm:inline">Ask NEXORA</span></button>)}
-          </div>
-        </header>
-        <MobileNav />
-        <main className="flex-1 overflow-y-auto">
-          <div key={loc.pathname} className="mx-auto max-w-[1440px] px-4 md:px-8 py-7">{children}</div>
-        </main>
-      </div>
+                className="appearance-none rounded-full bg-raised py-1 pl-3 pr-7 text-xs font-semibold text-ink outline-none">
+                <option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
+              </select>
+              <ChevronDown size={12} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-muted" />
+            </span>)}
+          {!showPeriod && <span className="pr-2" />}
+        </div>
+        <ModePill mode={mode} />
 
+        {/* centre search */}
+        <button onClick={() => setPalette(true)} aria-label="Search"
+          className="glass mx-auto hidden lg:flex h-10 w-full max-w-[300px] items-center gap-2 rounded-full pl-4 pr-1.5 text-sm text-faint hover:text-muted">
+          <Search size={15} /><span className="truncate">Search or ask…</span>
+          <kbd className="ml-auto inline-flex items-center gap-0.5 rounded-full bg-raised px-2.5 py-1 text-2xs font-mono text-muted"><Command size={10} />K</kbd>
+        </button>
+
+        {/* right cluster */}
+        <div className="ml-auto lg:ml-0 flex items-center gap-1.5">
+          <nav className="hidden xl:flex items-center gap-1.5" aria-label="Main">
+            {pills.map((n) => (
+              <NavLink key={n.key} to={n.path} end={n.path === "/"}
+                className={({ isActive }) => clsx("h-10 inline-flex items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors",
+                  isActive ? "bg-ink text-canvas" : "glass text-ink hover:bg-raised")}>{n.label}</NavLink>))}
+            {!!more.length && <MoreMenu items={more} />}
+          </nav>
+          <button onClick={() => setPalette(true)} className="glass icon-btn lg:hidden" aria-label="Search"><Search size={16} /></button>
+          {navKeys.has("notifications") && (
+            <NavLink to="/notifications" className={({ isActive }) => clsx("relative icon-btn", isActive ? "bg-ink text-canvas" : "glass")} aria-label="Notifications">
+              <Bell size={16} />{!!notif.data?.unread && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose ring-2 ring-surface" />}
+            </NavLink>)}
+          {navKeys.has("assistant") && (
+            <button onClick={() => setAssistantOpen(true)} className="icon-btn bg-lav text-on-accent hover:bg-lav/90" aria-label="Ask NexSight AI" title="Ask NexSight AI (⌘J)">
+              <Sparkles size={16} /></button>)}
+          <AccountMenu me={me} theme={theme} toggleTheme={toggleTheme} logout={logout} scopeText={scopeText} />
+        </div>
+      </header>
+
+      <main key={loc.pathname} className="relative mx-auto max-w-[1440px] px-4 pb-14 pt-8 md:px-8">{children}</main>
+
+      <MenuSheet open={menu} onClose={() => setMenu(false)} me={me} scopeText={scopeText} unread={notif.data?.unread ?? 0}
+        openAssistant={() => { setMenu(false); setAssistantOpen(true); }} />
       <Drawer open={assistantOpen} onClose={() => setAssistantOpen(false)} width={560}
-        title={<span className="inline-flex items-center gap-2"><Sparkles size={16} className="text-lav" />NEXORA AI</span>}
+        title={<span className="inline-flex items-center gap-2"><Sparkles size={16} className="text-lav" />NexSight AI</span>}
         subtitle="Answers only from records you are authorised to access">
         <AssistantPanel compact />
       </Drawer>
@@ -161,24 +133,162 @@ export function Layout({ children }: { children: ReactNode }) {
   );
 }
 
-function MobileNav() {
-  const { data: me } = useMe();
-  if (!me) return null;
+type MeT = NonNullable<ReturnType<typeof useMe>["data"]>;
+function scopeLabel(me: MeT) {
+  return me.scope.insight_scope === "institution" ? "All departments"
+    : me.departments.filter((d) => ["head", "coordinator"].includes(d.relation)).map((d) => d.code).join(" · ")
+      || (me.divisions.length ? me.divisions.map((d) => d.name).join(", ") : me.teaching.length ? `${me.teaching.length} teaching assignment${me.teaching.length > 1 ? "s" : ""}` : "Personal scope");
+}
+
+/** Data provenance is always visible: demonstration data can never be mistaken for synchronised Teams data. */
+function ModePill({ mode }: { mode?: string }) {
+  if (!mode) return null;
+  const demo = mode === "demonstration";
+  return (<>
+    <span className={clsx("md:hidden inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-2xs font-semibold text-on-accent", demo || mode === "mixed" ? "bg-amber" : "bg-mint")}
+      title={demo ? "Demonstration data" : "Live Microsoft Teams data"}>
+      {demo ? <FlaskConical size={11} /> : <Radio size={11} />}{demo ? "Demo" : mode === "mixed" ? "Mixed" : "Live"}</span>
+    <div className="glass hidden md:flex h-10 items-center gap-2 rounded-full pl-3.5 pr-1.5 text-sm" title={demo ? "All figures are generated from simulated records" : "Figures come from synchronised Microsoft Teams data"}>
+      <span className="text-muted">Data</span>
+      <span className="h-4 w-px bg-line-strong" />
+      <span className={clsx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-on-accent", demo || mode === "mixed" ? "bg-amber" : "bg-mint")}>
+        {demo ? <FlaskConical size={12} /> : <Radio size={12} className="animate-pulseDot" />}
+        {demo ? "Demonstration" : mode === "mixed" ? "Live + demo" : "Live · Teams"}
+      </span>
+    </div>
+  </>);
+}
+
+function useOutside(open: boolean, close: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) close(); };
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("mousedown", h); window.addEventListener("keydown", k);
+    return () => { document.removeEventListener("mousedown", h); window.removeEventListener("keydown", k); };
+  }, [open, close]);
+  return ref;
+}
+
+function MoreMenu({ items }: { items: MeT["nav"] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
+  const loc = useLocation();
+  const active = items.some((n) => loc.pathname.startsWith(n.path));
   return (
-    <nav className="md:hidden flex gap-1 overflow-x-auto border-b border-line px-3 py-2" aria-label="Main mobile">
-      {me.nav.filter((n) => n.key !== "assistant").map((n) => (
-        <NavLink key={n.key} to={n.path} end={n.path === "/"} className={({ isActive }) => clsx("whitespace-nowrap rounded-md px-2.5 py-1 text-xs",
-          isActive ? "bg-surface border border-line text-ink font-semibold" : "text-muted")}>{n.label}</NavLink>))}
-    </nav>
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen(!open)} aria-expanded={open}
+        className={clsx("h-10 inline-flex items-center gap-1 rounded-full px-4 text-sm font-medium", active ? "bg-ink text-canvas" : "glass text-ink hover:bg-raised")}>
+        More <ChevronDown size={14} /></button>
+      {open && (
+        <div className="panel absolute right-0 mt-2 w-56 p-1.5 shadow-pop animate-rise">
+          {items.map((n) => { const Icon = ICONS[n.key] ?? LayoutDashboard; return (
+            <NavLink key={n.key} to={n.path} onClick={() => setOpen(false)}
+              className={({ isActive }) => clsx("flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm", isActive ? "bg-raised font-semibold" : "text-muted hover:bg-raised hover:text-ink")}>
+              <Icon size={15} />{n.label}</NavLink>); })}
+        </div>)}
+    </div>
   );
 }
 
-export function Logo({ size = 30 }: { size?: number }) {
+function AccountMenu({ me, theme, toggleTheme, logout, scopeText }: { me: MeT; theme: string; toggleTheme: () => void; logout: () => void; scopeText: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useOutside(open, () => setOpen(false));
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
-      <rect width="32" height="32" rx="9" fill="rgb(var(--raised))" stroke="rgb(var(--line-strong))" />
-      <path d="M8.5 23V9.5l7.5 8.5 7.5-8.5V23" fill="none" stroke="rgb(var(--lav))" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="16" cy="18" r="2.3" fill="rgb(var(--cyan))" />
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen(!open)} aria-label="Account" aria-expanded={open} className="rounded-full ring-2 ring-transparent hover:ring-line-strong transition">
+        <Avatar name={me.user.name} size={40} tone="lav" />
+      </button>
+      {open && (
+        <div className="panel absolute right-0 mt-2 w-72 p-2 shadow-pop animate-rise">
+          <div className="flex items-center gap-3 p-2.5">
+            <Avatar name={me.user.name} size={38} />
+            <div className="min-w-0"><div className="truncate text-sm font-semibold">{me.user.name}</div>
+              <div className="truncate text-xs text-muted">{me.primary_role ?? "No role resolved"}</div></div>
+          </div>
+          <div className="tile mx-1 mb-1 px-3 py-2 text-xs">
+            <div className="font-semibold text-lav">{LENS[me.experience]}</div>
+            <div className="mt-0.5 text-muted truncate" title={scopeText}>{scopeText}</div>
+            <div className="mt-1 text-faint">{me.auth_method === "demo" ? "Demo identity · simulated claims" : "Signed in with Microsoft Entra ID"}</div>
+          </div>
+          <button onClick={toggleTheme} className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
+            {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}{theme === "dark" ? "Light mode" : "Dark mode"}</button>
+          <Link to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
+            <Settings size={15} />Settings & access</Link>
+          <button onClick={logout} className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted hover:bg-raised hover:text-rose">
+            <LogOut size={15} />Sign out</button>
+        </div>)}
+    </div>
+  );
+}
+
+function MenuSheet({ open, onClose, me, scopeText, unread, openAssistant }: {
+  open: boolean; onClose: () => void; me: MeT; scopeText: string; unread: number; openAssistant: () => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <aside role="dialog" aria-modal aria-label="Menu" className="panel absolute left-3 top-3 bottom-3 w-[300px] max-w-[calc(100%-24px)] flex flex-col shadow-pop animate-rise !rounded-[26px]">
+        <div className="flex items-center gap-3 px-5 pt-5">
+          <Logo />
+          <div className="leading-none"><div className="font-display text-[17px] font-bold tracking-tight">NexSight</div>
+            <div className="mt-1 text-2xs text-faint">Institutional intelligence</div></div>
+          <button onClick={onClose} className="icon-btn !h-8 !w-8 ml-auto hover:bg-raised" aria-label="Close menu"><X size={16} /></button>
+        </div>
+        <div className="tile mx-4 mt-4 p-3">
+          <div className="flex items-center gap-2.5">
+            <Avatar name={me.user.name} size={34} />
+            <div className="min-w-0"><div className="truncate text-sm font-semibold">{me.user.name}</div>
+              <div className="truncate text-2xs text-muted">{me.primary_role ?? "No role resolved"}</div></div>
+          </div>
+          <div className="mt-2.5 flex items-center justify-between gap-2 text-2xs">
+            <span className="rounded-full bg-lav px-2 py-0.5 font-semibold text-on-accent">{LENS[me.experience]}</span>
+            <span className="truncate text-muted" title={scopeText}>{scopeText}</span>
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-3 py-3" aria-label="All sections">
+          {GROUPS.map((g) => {
+            const items = me.nav.filter((n) => g.keys.includes(n.key));
+            if (!items.length) return null;
+            return (
+              <div key={g.label} className="mb-2">
+                <div className="px-3 pb-1 pt-2 text-2xs font-semibold uppercase tracking-[0.12em] text-faint">{g.label}</div>
+                {items.map((n) => {
+                  const Icon = ICONS[n.key] ?? LayoutDashboard;
+                  if (n.key === "assistant") return (
+                    <button key={n.key} onClick={openAssistant} className="w-full flex items-center gap-3 rounded-full px-3 py-2 text-sm text-muted hover:bg-raised hover:text-ink">
+                      <Icon size={16} className="text-lav" />{n.label}<kbd className="ml-auto font-mono text-2xs text-faint">⌘J</kbd></button>);
+                  return (
+                    <NavLink key={n.key} to={n.path} end={n.path === "/"}
+                      className={({ isActive }) => clsx("flex items-center gap-3 rounded-full px-3 py-2 text-sm transition-colors",
+                        isActive ? "bg-ink text-canvas font-medium" : "text-muted hover:bg-raised hover:text-ink")}>
+                      <Icon size={16} />{n.key === "overview" ? "Dashboard" : n.label}
+                      {n.key === "notifications" && !!unread && <span className="ml-auto rounded-full bg-rose px-1.5 text-2xs font-bold text-on-accent tabular">{unread}</span>}
+                    </NavLink>);
+                })}
+              </div>);
+          })}
+        </nav>
+        <div className="px-5 pb-5 text-2xs text-faint">Every view is filtered by your verified role, assignments and Microsoft permissions.</div>
+      </aside>
+    </div>
+  );
+}
+
+export function Logo({ size = 36 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 36 36" aria-hidden>
+      <circle cx="18" cy="18" r="18" fill="rgb(var(--ink))" />
+      <path d="M11 24.5V11.5l7 8 7-8v13" fill="none" stroke="rgb(var(--canvas))" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx="18" cy="20.5" r="2.4" fill="rgb(var(--amber))" />
     </svg>
   );
 }
@@ -196,7 +306,7 @@ function Palette({ onClose }: { onClose: () => void }) {
   const pages = useMemo(() => (me?.nav ?? []).filter((n) => n.label.toLowerCase().includes(q.toLowerCase()))
     .map((n) => ({ type: "page", id: 0, title: n.label, path: n.path })), [me, q]);
   const items: (Hit & { ask?: boolean })[] = [
-    ...(q.length > 3 && me?.nav.some((n) => n.key === "assistant") ? [{ type: "ask", id: -1, title: `Ask NEXORA AI: “${q}”`, path: "", ask: true }] : []),
+    ...(q.length > 3 && me?.nav.some((n) => n.key === "assistant") ? [{ type: "ask", id: -1, title: `Ask NexSight AI: “${q}”`, path: "", ask: true }] : []),
     ...pages, ...(res.data ?? [])];
   const go = (it: (typeof items)[number]) => { onClose(); if (it.ask) askAssistant(q); else nav(it.path); };
   return (
@@ -207,7 +317,7 @@ function Palette({ onClose }: { onClose: () => void }) {
       if (e.key === "Enter" && items[sel]) go(items[sel]);
     }}>
       <div className="absolute inset-0 bg-canvas/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-xl panel shadow-pop overflow-hidden animate-rise" role="dialog" aria-label="Search">
+      <div className="relative w-full max-w-xl panel shadow-pop overflow-hidden animate-rise !bg-surface" role="dialog" aria-label="Search">
         <div className="flex items-center gap-2 border-b border-line px-4">
           <Search size={16} className="text-faint" />
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setSel(0); }} placeholder="Search or ask…"
@@ -218,7 +328,7 @@ function Palette({ onClose }: { onClose: () => void }) {
           {items.map((it, i) => (
             <li key={`${it.type}-${it.id}-${i}`} role="option" aria-selected={i === sel}>
               <button onMouseEnter={() => setSel(i)} onClick={() => go(it)}
-                className={clsx("w-full flex items-center gap-3 rounded-lg px-3 py-2 text-left text-sm", i === sel ? "bg-raised" : "")}>
+                className={clsx("w-full flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm", i === sel ? "bg-raised" : "")}>
                 <span className="w-20 shrink-0 text-2xs uppercase tracking-wider text-faint">{it.type}</span>
                 <span className="truncate text-ink">{it.title}</span>
                 {it.subtitle && <span className="truncate text-xs text-faint">{it.subtitle}</span>}

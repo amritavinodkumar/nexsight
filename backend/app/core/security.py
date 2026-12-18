@@ -11,7 +11,7 @@ from . import models as m
 from .crypto import sha256
 from .access import AccessScope, build_scope
 
-COOKIE = "nexora_session"
+COOKIE = "nexsight_session"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 

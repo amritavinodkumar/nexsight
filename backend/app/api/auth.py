@@ -16,7 +16,7 @@ from ..services.identity import resolve_identity
 from ..services import tokens
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-FLOW_COOKIE = "nexora_oauth_flow"
+FLOW_COOKIE = "nexsight_oauth_flow"
 
 
 @router.get("/config")

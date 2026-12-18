@@ -1,6 +1,6 @@
-# NEXORA — institutional intelligence for Microsoft Teams
+# NexSight — institutional intelligence for Microsoft Teams
 
-NEXORA turns the conversations an institution already has in Microsoft Teams into structured, evidence-backed
+NexSight turns the conversations an institution already has in Microsoft Teams into structured, evidence-backed
 intelligence. It shows recurring concerns, student questions that may still need a reply, unresolved issues and
 potential safety risks. **What each person sees is shaped by who they are**: their Microsoft Entra identity, their
 verified role, their department and teaching responsibilities, and institutional policy.
@@ -8,7 +8,7 @@ verified role, their department and teaching responsibilities, and institutional
 It is not a chatbot or a college-management system. It is an *authorization-aware lens* over Teams activity, with
 humans in the loop for every judgement.
 
-| Who signs in | What NEXORA becomes |
+| Who signs in | What NexSight becomes |
 |---|---|
 | Principal / Director | Institution-wide briefing, cross-department concern matrix, escalations, restricted security queue |
 | Dean | The same lens limited to the divisions they are assigned |
@@ -33,7 +33,7 @@ docker compose up --build
 ```
 
 Open <http://localhost:8080> and choose a demonstration identity. First boot creates the schema and seeds the
-synthetic **"Nexora Institute of Technology"**: 6 departments, ~24 staff, ~150 students, 24 conversations and ~520
+synthetic **"NexSight Institute of Technology"**: 6 departments, ~24 staff, ~150 students, 24 conversations and ~520
 messages. Seeding takes about 2 seconds.
 
 Demonstration mode needs **no Microsoft credentials and no AI API key**. Everything it shows is labelled
@@ -59,7 +59,7 @@ cd backend && .venv/bin/python -m app.cli seed-demo && .venv/bin/uvicorn app.mai
 cd frontend && npm install && npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` to port 8000. With the default `NEXORA_TASK_BACKEND=inline`,
+Open <http://localhost:5173>. Vite proxies `/api` to port 8000. With the default `NEXSIGHT_TASK_BACKEND=inline`,
 background jobs run in-process, so neither Redis nor Celery is needed for development.
 
 Management commands: `python -m app.cli init | seed-demo [--if-empty] | process [--full] | escalate | purge`.
@@ -70,7 +70,7 @@ Management commands: `python -m app.cli init | seed-demo [--if-empty] | process 
 cd backend && .venv/bin/python -m pytest -q
 ```
 
-51 tests run against a real PostgreSQL database (`NEXORA_TEST_DATABASE_URL`, default `nexora_test`). They cover:
+51 tests run against a real PostgreSQL database (`NEXSIGHT_TEST_DATABASE_URL`, default `nexsight_test`). They cover:
 
 - **Permissions:** per-persona experience and navigation; HOD and teacher conversation boundaries; division
   scope; restricted security domains; view-versus-review separation; evidence redaction from insights-only
@@ -98,7 +98,7 @@ Frontend: `npm run typecheck` and `npm run build`.
 - [docs/SECURITY.md](docs/SECURITY.md): threat model, authorization guarantees, privacy and ethics rules
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): production configuration, Azure and generic cloud deployment,
   operations
-- [docs/DESIGN.md](docs/DESIGN.md): the design system, and why it was designed without reference research
+- [docs/DESIGN.md](docs/DESIGN.md): the design system (top pill navigation, frosted cards, dark and light artwork)
 
 ## Honest boundaries
 
@@ -113,5 +113,5 @@ Frontend: `npm run typecheck` and `npm run build`.
   (Anthropic, OpenAI or Azure OpenAI) only changes how the assistant *phrases* answers: retrieval and permission
   filtering stay identical, and unknown citations are stripped.
 - **Patterns are not findings.** Silent Signals are *detected patterns* until a person verifies them. Conduct
-  and scam flags are for human review only. Nothing in NEXORA disciplines anyone, messages on anyone's behalf,
+  and scam flags are for human review only. Nothing in NexSight disciplines anyone, messages on anyone's behalf,
   or treats a slow reply as negligence.

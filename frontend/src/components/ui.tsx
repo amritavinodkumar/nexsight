@@ -10,10 +10,10 @@ export function Panel({ title, eyebrow, action, children, className, pad = true,
   return (
     <section id={id} className={clsx("panel animate-rise min-w-0", className)}>
       {(title || eyebrow || action) && (
-        <header className="flex items-start justify-between gap-3 px-5 pt-4">
+        <header className="flex items-start justify-between gap-3 px-5 pt-5">
           <div className="min-w-0">
-            {eyebrow && <div className="eyebrow mb-1">{eyebrow}</div>}
-            {title && <h3 className="text-[15px] font-semibold text-ink leading-snug">{title}</h3>}
+            {eyebrow && <div className="eyebrow mb-0.5">{eyebrow}</div>}
+            {title && <h3 className="text-[17px] font-semibold text-ink leading-snug">{title}</h3>}
           </div>
           {action && <div className="shrink-0 flex items-center gap-1">{action}</div>}
         </header>
@@ -25,11 +25,11 @@ export function Panel({ title, eyebrow, action, children, className, pad = true,
 
 export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: ReactNode; title: ReactNode; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 mb-6 animate-rise">
+    <div className="flex flex-wrap items-end justify-between gap-4 mb-7 animate-rise">
       <div className="min-w-0">
         {eyebrow && <div className="eyebrow mb-2">{eyebrow}</div>}
-        <h1 className="text-[26px] leading-tight font-bold text-ink">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm text-muted max-w-3xl">{subtitle}</p>}
+        <h1 className="text-[32px] md:text-[42px] leading-[1.08] font-medium tracking-[-0.025em] text-ink">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-muted max-w-3xl">{subtitle}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -37,14 +37,15 @@ export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: Re
 }
 
 // ------------------------------------------------------------------ badges
+/** Solid colour pills, as in the reference design; --on-accent keeps text legible in both themes. */
 const TONES = {
-  neutral: "bg-raised text-muted border border-line",
-  lav: "bg-lav/12 text-lav border border-lav/25",
-  cyan: "bg-cyan/12 text-cyan border border-cyan/25",
-  azure: "bg-azure/12 text-azure border border-azure/25",
-  amber: "bg-amber/12 text-amber border border-amber/25",
-  rose: "bg-rose/12 text-rose border border-rose/25",
-  mint: "bg-mint/12 text-mint border border-mint/25",
+  neutral: "bg-raised text-muted",
+  lav: "bg-lav text-on-accent",
+  cyan: "bg-cyan text-on-accent",
+  azure: "bg-azure text-on-accent",
+  amber: "bg-amber text-on-accent",
+  rose: "bg-rose text-on-accent",
+  mint: "bg-mint text-on-accent",
 } as const;
 export type Tone = keyof typeof TONES;
 
@@ -68,7 +69,7 @@ export function StatusBadge({ status }: { status: string }) {
 
 export function PriorityBadge({ priority }: { priority: string }) {
   const tone: Tone = priority === "critical" ? "rose" : priority === "high" ? "amber" : priority === "medium" ? "azure" : "neutral";
-  return <Badge tone={tone}><span className={clsx("h-1.5 w-1.5 rounded-full", priority === "critical" ? "bg-rose" : priority === "high" ? "bg-amber" : priority === "medium" ? "bg-azure" : "bg-faint")} />{titleCase(priority)}</Badge>;
+  return <Badge tone={tone}><span className={clsx("h-1.5 w-1.5 rounded-full", priority === "low" ? "bg-faint" : "bg-current opacity-70")} />{titleCase(priority)}</Badge>;
 }
 
 export function ImpactBadge({ impact }: { impact: string }) {
@@ -100,14 +101,48 @@ export function AiBadge({ children = "AI-detected" }: { children?: ReactNode }) 
 // ------------------------------------------------------------------ data primitives
 export function Confidence({ value, compact }: { value: number; compact?: boolean }) {
   const pct = Math.round(value * 100);
-  const color = value >= 0.8 ? "bg-cyan" : value >= 0.65 ? "bg-azure" : "bg-amber";
+  const color = value >= 0.8 ? "rgb(var(--lav))" : value >= 0.65 ? "rgb(var(--azure))" : "rgb(var(--amber))";
+  const r = compact ? 6 : 8, c = 2 * Math.PI * r, sz = (r + 2.5) * 2;
   return (
-    <span className="inline-flex items-center gap-2" title={`Model confidence ${pct}% — indicates pattern strength, not certainty of fact`}>
-      <span className={clsx("relative h-1.5 overflow-hidden rounded-full bg-line", compact ? "w-10" : "w-16")}>
-        <span className={clsx("absolute inset-y-0 left-0 rounded-full", color)} style={{ width: `${pct}%` }} />
-      </span>
+    <span className="inline-flex items-center gap-1.5" title={`Model confidence ${pct}% — indicates pattern strength, not certainty of fact`}>
+      <svg width={sz} height={sz} className="-rotate-90" aria-hidden>
+        <circle cx={sz / 2} cy={sz / 2} r={r} fill="none" stroke="rgb(var(--line-strong))" strokeWidth={2.5} />
+        <circle cx={sz / 2} cy={sz / 2} r={r} fill="none" stroke={color} strokeWidth={2.5} strokeLinecap="round"
+          strokeDasharray={`${(c * pct) / 100} ${c}`} />
+      </svg>
       <span className="text-xs tabular text-muted">{pct}%</span>
     </span>
+  );
+}
+
+/** Progress ring with a centred percentage (used beside people and categories). */
+export function Ring({ value, size = 40, color = "rgb(var(--amber))", label }: { value: number; size?: number; color?: string; label?: ReactNode }) {
+  const pct = Math.max(0, Math.min(100, Math.round(value)));
+  const stroke = Math.max(3, size / 11), r = size / 2 - stroke / 2, c = 2 * Math.PI * r;
+  return (
+    <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(var(--line-strong) / 0.6)" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(c * pct) / 100} ${c}`} />
+      </svg>
+      <span className="relative text-[10px] font-semibold tabular">{label ?? `${pct}%`}</span>
+    </span>
+  );
+}
+
+/** Multi-colour segmented bar with a dot legend. */
+export function SegmentBar({ parts, height = 10 }: { parts: { label: string; value: number; color: string }[]; height?: number }) {
+  const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+  return (
+    <div>
+      <div className="flex w-full gap-1" style={{ height }}>
+        {parts.filter((p) => p.value > 0).map((p) => (
+          <div key={p.label} className="rounded-full" title={`${p.label}: ${p.value}`} style={{ width: `${(p.value / total) * 100}%`, background: p.color }} />))}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        {parts.map((p) => <span key={p.label} className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} />{p.label} <span className="tabular text-ink font-medium">{p.value}</span></span>)}
+      </div>
+    </div>
   );
 }
 
@@ -130,21 +165,49 @@ export function Sparkline({ data, color = "rgb(var(--lav))", width = 96, height 
 
 export function Meter({ value, max, color = "bg-lav", className }: { value: number; max: number; color?: string; className?: string }) {
   return (
-    <div className={clsx("h-1.5 w-full rounded-full bg-line/70 overflow-hidden", className)}>
+    <div className={clsx("h-1.5 w-full rounded-full bg-line-strong/40 overflow-hidden", className)}>
       <div className={clsx("h-full rounded-full transition-all duration-700", color)} style={{ width: `${max ? Math.min(100, (value / max) * 100) : 0}%` }} />
     </div>
   );
 }
 
-/** Inline metric used in briefing strips — intentionally not a card. */
-export function Figure({ label, value, sub, tone, onClick }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "rose" | "amber" | "lav" | "cyan" | "mint"; onClick?: () => void }) {
+/** Stat tile: label top-left, figure bottom-right, matching the reference's metric cards. */
+export function Figure({ label, value, sub, tone, onClick, icon }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "rose" | "amber" | "lav" | "cyan" | "mint"; onClick?: () => void; icon?: ReactNode }) {
   const Comp = onClick ? "button" : "div";
   return (
-    <Comp onClick={onClick} className={clsx("text-left min-w-0", onClick && "group")}>
-      <div className="eyebrow">{label}</div>
-      <div className={clsx("mt-1 font-display text-[28px] leading-none font-bold tabular", tone ? `text-${tone}` : "text-ink",
-        onClick && "group-hover:underline decoration-2 underline-offset-4 decoration-line-strong")}>{value}</div>
-      {sub && <div className="mt-1.5 text-xs text-muted">{sub}</div>}
+    <Comp onClick={onClick} className={clsx("tile group flex min-h-[112px] min-w-0 flex-col justify-between p-4 text-left transition", onClick && "hover:bg-raised hover:border-line-strong/70")}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-[13px] font-medium text-muted first-letter:uppercase">{label}</span>
+        {onClick && <ArrowUpRight size={14} className="text-faint transition group-hover:text-ink" />}
+      </div>
+      <div className="mt-3 flex items-end justify-between gap-2">
+        {icon ? <span className={clsx("grid h-9 w-9 place-items-center rounded-full", tone ? `bg-${tone} text-on-accent` : "bg-surface text-ink")}>{icon}</span>
+          : <span className="min-w-0 text-xs text-muted leading-snug">{sub}</span>}
+        <span className={clsx("font-display text-[34px] leading-none font-semibold tracking-tight tabular", tone ? `text-${tone}` : "text-ink")}>{value}</span>
+      </div>
+      {icon && sub && <div className="mt-2 text-xs text-muted">{sub}</div>}
+    </Comp>
+  );
+}
+
+/** Top-of-page metric card (the large cards on the dashboard row). */
+export function StatCard({ label, value, unit, icon, badge, tone = "lav", onClick, sub }: {
+  label: string; value: ReactNode; unit?: ReactNode; icon: ReactNode; badge?: ReactNode; tone?: Tone; onClick?: () => void; sub?: ReactNode;
+}) {
+  const Comp = onClick ? "button" : "div";
+  return (
+    <Comp onClick={onClick} className={clsx("panel animate-rise flex min-h-[132px] md:min-h-[148px] flex-col justify-between p-4 md:p-5 text-left", onClick && "transition hover:-translate-y-0.5")}>
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-sm font-medium text-ink">{label}</span>
+        {badge}
+      </div>
+      <div>
+        <div className="flex items-end justify-between gap-3">
+          <span className={clsx("grid h-9 w-9 md:h-11 md:w-11 place-items-center rounded-full shrink-0", TONES[tone])}>{icon}</span>
+          <span className="font-display text-[32px] md:text-[44px] leading-none font-semibold tracking-[-0.03em] tabular">{value}{unit && <span className="ml-0.5 text-xl font-medium text-muted">{unit}</span>}</span>
+        </div>
+        {sub && <div className="mt-2.5 text-xs text-muted">{sub}</div>}
+      </div>
     </Comp>
   );
 }
@@ -178,7 +241,7 @@ export function PageSkeleton() {
 export function Empty({ icon, title, children, action }: { icon?: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center text-center py-10 px-6">
-      <div className="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-raised border border-line text-faint">{icon ?? <Info size={18} />}</div>
+      <div className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-raised text-faint">{icon ?? <Info size={18} />}</div>
       <div className="font-semibold text-ink">{title}</div>
       {children && <p className="mt-1 text-sm text-muted max-w-sm">{children}</p>}
       {action && <div className="mt-4">{action}</div>}
@@ -193,7 +256,7 @@ export function ErrorState({ error }: { error: unknown }) {
 
 export function Restricted({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-dashed border-line-strong bg-sunken/50 px-3 py-2 text-xs text-muted">
+    <div className="flex items-start gap-2 rounded-xl border border-dashed border-line-strong bg-sunken/50 px-3 py-2 text-xs text-muted">
       <Lock size={13} className="mt-0.5 shrink-0" /><span>{children}</span>
     </div>
   );
@@ -204,11 +267,11 @@ export function Segmented<T extends string | number>({ value, onChange, options,
   value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; size?: "sm" | "xs";
 }) {
   return (
-    <div role="tablist" className="inline-flex rounded-lg border border-line bg-sunken/60 p-0.5">
+    <div role="tablist" className="inline-flex rounded-full bg-sunken/80 p-1 border border-line/60">
       {options.map((o) => (
         <button key={String(o.value)} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}
-          className={clsx("rounded-md font-medium transition-all", size === "sm" ? "px-2.5 py-1 text-xs" : "px-2 py-0.5 text-2xs",
-            o.value === value ? "bg-surface text-ink shadow-sm border border-line" : "text-muted hover:text-ink border border-transparent")}>
+          className={clsx("rounded-full font-medium transition-all", size === "sm" ? "px-3.5 py-1.5 text-xs" : "px-2.5 py-0.5 text-2xs",
+            o.value === value ? "bg-ink text-canvas" : "text-muted hover:text-ink")}>
           {o.label}
         </button>
       ))}
@@ -230,12 +293,12 @@ export function Drawer({ open, onClose, title, children, width = 520, subtitle }
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50">
-      <div className="absolute inset-0 bg-canvas/60 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <aside ref={ref} tabIndex={-1} role="dialog" aria-modal aria-label={typeof title === "string" ? title : "panel"}
-        className="absolute right-0 top-0 h-full max-w-full bg-surface border-l border-line shadow-pop flex flex-col animate-slideIn outline-none"
+        className="absolute right-0 sm:right-3 top-0 sm:top-3 bottom-0 sm:bottom-3 max-w-full sm:max-w-[calc(100%-24px)] bg-surface border border-line sm:rounded-[26px] shadow-pop flex flex-col animate-slideIn outline-none overflow-hidden"
         style={{ width }}>
         <header className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line">
-          <div className="min-w-0"><div className="font-display font-semibold text-ink">{title}</div>
+          <div className="min-w-0"><div className="font-display text-[17px] font-semibold text-ink">{title}</div>
             {subtitle && <div className="text-xs text-muted mt-0.5">{subtitle}</div>}</div>
           <button className="btn-ghost !p-1.5" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </header>
@@ -255,8 +318,8 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
-      <div className="absolute inset-0 bg-canvas/70 backdrop-blur-[2px]" onClick={onClose} />
-      <div role="dialog" aria-modal aria-label={title} className="relative w-full max-w-lg panel shadow-pop animate-rise">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div role="dialog" aria-modal aria-label={title} className="relative w-full max-w-lg panel !bg-surface shadow-pop animate-rise">
         <header className="flex items-center justify-between px-5 py-4 border-b border-line">
           <h3 className="font-semibold">{title}</h3>
           <button className="btn-ghost !p-1.5" onClick={onClose} aria-label="Close"><X size={16} /></button>
@@ -288,7 +351,7 @@ export function KV({ k, v }: { k: ReactNode; v: ReactNode }) {
 
 export function Note({ children, tone = "lav" }: { children: ReactNode; tone?: "lav" | "amber" | "rose" }) {
   return (
-    <div className={clsx("flex gap-2 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed",
+    <div className={clsx("flex gap-2 rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed",
       tone === "lav" && "bg-lav/8 text-muted border border-lav/20", tone === "amber" && "bg-amber/8 text-muted border border-amber/25",
       tone === "rose" && "bg-rose/8 text-muted border border-rose/25")}>
       <Info size={14} className={clsx("mt-0.5 shrink-0", `text-${tone}`)} /><div>{children}</div>

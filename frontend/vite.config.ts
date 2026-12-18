@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    proxy: { "/api": { target: process.env.NEXORA_API ?? "http://localhost:8000", changeOrigin: false } },
+    proxy: { "/api": { target: process.env.NEXSIGHT_API ?? "http://localhost:8000", changeOrigin: false } },
   },
   build: { chunkSizeWarningLimit: 1200 },
 });

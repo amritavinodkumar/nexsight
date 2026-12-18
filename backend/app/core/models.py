@@ -1,4 +1,4 @@
-"""NEXORA data model.
+"""NexSight data model.
 
 Access-relevant relationships:
   * Role / UserRole            -> institutional role (resolved from Entra app roles, group mappings, admin mappings)
@@ -129,7 +129,7 @@ class TeachingAssignment(Base):
 
 
 class GroupRoleMapping(Base):
-    """Administrator-managed mapping: Entra security group -> NEXORA role (+ optional department/division)."""
+    """Administrator-managed mapping: Entra security group -> NexSight role (+ optional department/division)."""
     __tablename__ = "group_role_mappings"
     id: Mapped[int] = mapped_column(primary_key=True)
     entra_group_id: Mapped[str] = mapped_column(String(64), index=True)
@@ -192,7 +192,7 @@ class Conversation(Base):
     #   members           - raw messages visible to authorised members only
     #   members_and_scope - also visible to users whose role scope covers the department (only if they are members
     #                       or the source was connected with application-level institutional authorisation)
-    #   insights_only     - nobody sees raw text in NEXORA; only derived insights
+    #   insights_only     - nobody sees raw text in NexSight; only derived insights
     policy: Mapped[str] = mapped_column(String(32), default="members")
     web_url: Mapped[str | None] = mapped_column(Text)
     delta_link: Mapped[str | None] = mapped_column(Text)

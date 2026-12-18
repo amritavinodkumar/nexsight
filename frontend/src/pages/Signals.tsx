@@ -21,7 +21,7 @@ export function SignalList() {
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Silent Signals" title="Concerns that never reached anyone"
-        subtitle="NEXORA groups similar messages from different people and conversations into potential concerns. A signal is a detected pattern with evidence and a confidence level — not a verified incident until a person verifies it." />
+        subtitle="NexSight groups similar messages from different people and conversations into potential concerns. A signal is a detected pattern with evidence and a confidence level — not a verified incident until a person verifies it." />
       <div className="flex flex-wrap items-center gap-2">
         <Segmented value={state} onChange={setState} options={[
           { value: "detected,under_review,verified,promoted", label: "Active" }, { value: "detected", label: "Unreviewed" },
@@ -64,7 +64,7 @@ export function SignalDetail() {
         actions={<><StatusBadge status={s.state} /><ImpactBadge impact={s.impact} /></>} />
       <div className="grid grid-cols-1 xl:grid-cols-[1.5fr_1fr] gap-5">
         <div className="space-y-5 min-w-0">
-          <Panel eyebrow="What NEXORA detected" title="Pattern summary">
+          <Panel eyebrow="What NexSight detected" title="Pattern summary">
             <p className="text-sm leading-relaxed text-muted">{s.description}</p>
             <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div><div className="eyebrow">Occurrences</div><div className="font-display text-2xl font-bold tabular">{s.occurrences}</div></div>

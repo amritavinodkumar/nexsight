@@ -1,4 +1,4 @@
-"""NEXORA intelligence pipeline.
+"""NexSight intelligence pipeline.
 
 process_pending(db) is idempotent and incremental:
   1. classify + embed messages that are new or edited since last processing      (MessageInsight, Message.embedding)
@@ -374,7 +374,7 @@ def detect_signals(db: Session) -> list[m.Signal]:
         desc = (f"{len(msgs)} messages from {len(senders)} different people across {len(convs)} conversation"
                 f"{'s' if len(convs) != 1 else ''}{' in ' + ', '.join(dept_names[d] for d in depts) if depts else ''} "
                 f"raise a similar {CATEGORY_LABELS[cat].lower()} (first {first:%d %b}, latest {last:%d %b}). "
-                f"Key terms: {', '.join(keywords[:5])}. This is a pattern detected by NEXORA, not a verified incident.")
+                f"Key terms: {', '.join(keywords[:5])}. This is a pattern detected by NexSight, not a verified incident.")
         # ---- match to an existing signal so human review state persists across runs
         ids = {x.id for x in msgs}
         sig = None
@@ -504,7 +504,7 @@ def propose_issues(db: Session, signals: list[m.Signal]) -> list[m.Issue]:
         db.flush()
         iss.evidence = [m.IssueEvidence(message_id=e.message_id) for e in s.evidence[:12]]
         iss.events = [m.IssueEvent(kind="created", to_value="new",
-                                   note=f"Proposed by NEXORA from Silent Signal (confidence {s.confidence:.0%}). "
+                                   note=f"Proposed by NexSight from Silent Signal (confidence {s.confidence:.0%}). "
                                         "Awaiting human verification.")]
         s.issue_id = iss.id
         out.append(iss)

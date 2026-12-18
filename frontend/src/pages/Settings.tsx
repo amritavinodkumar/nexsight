@@ -29,7 +29,7 @@ export default function SettingsPage() {
   const s = me.scope;
   return (
     <div className="space-y-5 max-w-4xl">
-      <PageHeader eyebrow="Settings" title="Your workspace" subtitle="Personal preferences, and a transparent view of what NEXORA lets you see and why." />
+      <PageHeader eyebrow="Settings" title="Your workspace" subtitle="Personal preferences, and a transparent view of what NexSight lets you see and why." />
       <div className="grid gap-5 md:grid-cols-2">
         <Panel eyebrow="Appearance" title="Theme & defaults">
           <div className="space-y-4">

@@ -16,17 +16,17 @@ const Ctx = createContext<AppState>(null as unknown as AppState);
 export const useApp = () => useContext(Ctx);
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [days, setDays] = useState(() => Number(localStorage.getItem("nexora-days") || 30));
-  const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("nexora-theme") as "dark" | "light") || "dark");
+  const [days, setDays] = useState(() => Number(localStorage.getItem("nexsight-days") || 30));
+  const [theme, setTheme] = useState<"dark" | "light">(() => (localStorage.getItem("nexsight-theme") as "dark" | "light") || "dark");
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantSeed, setSeed] = useState<string | null>(null);
   const [drill, setDrill] = useState<DrillSpec | null>(null);
   useEffect(() => {
     document.documentElement.classList.remove("dark", "light");
     document.documentElement.classList.add(theme);
-    localStorage.setItem("nexora-theme", theme);
+    localStorage.setItem("nexsight-theme", theme);
   }, [theme]);
-  useEffect(() => { localStorage.setItem("nexora-days", String(days)); }, [days]);
+  useEffect(() => { localStorage.setItem("nexsight-days", String(days)); }, [days]);
   return (
     <Ctx.Provider value={{ days, setDays, theme, toggleTheme: () => setTheme(theme === "dark" ? "light" : "dark"),
       assistantOpen, setAssistantOpen, assistantSeed,

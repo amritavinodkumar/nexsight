@@ -151,7 +151,7 @@ def report(kind: str, days: int | None = Query(None, ge=1, le=365), department: 
     audit(ctx.db, ctx.user.id, "report.export", "report", kind, ctx.ip, format=format, days=rep["days"],
           department=department, scope=rep["scope"])
     ctx.db.commit()
-    fname = f"nexora-{kind}-{m.utcnow():%Y%m%d}"
+    fname = f"nexsight-{kind}-{m.utcnow():%Y%m%d}"
     if format == "csv":
         return Response(reports.to_csv(rep), media_type="text/csv",
                         headers={"Content-Disposition": f'attachment; filename="{fname}.csv"'})

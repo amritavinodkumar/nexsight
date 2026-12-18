@@ -14,7 +14,7 @@ const CITE_ICON: Record<string, typeof Radar> = { signal: Radar, issue: KanbanSq
 export default function AssistantPage() {
   return (
     <div>
-      <PageHeader eyebrow="NEXORA AI" title="Ask about your institution" subtitle="Grounded in records you're authorised to access. Every statement cites the record it came from." />
+      <PageHeader eyebrow="NexSight AI" title="Ask about your institution" subtitle="Grounded in records you're authorised to access. Every statement cites the record it came from." />
       <div className="panel h-[calc(100vh-240px)] min-h-[520px] flex flex-col overflow-hidden"><AssistantPanel /></div>
     </div>
   );
@@ -46,7 +46,7 @@ export function AssistantPanel({ compact }: { compact?: boolean }) {
           <div className="py-6">
             <div className="grid h-12 w-12 place-items-center rounded-2xl bg-lav/12 border border-lav/25"><Sparkles className="text-lav" size={22} /></div>
             <h3 className="mt-4 text-lg font-semibold">What would you like to know?</h3>
-            <p className="mt-1 text-sm text-muted">Answers are limited to your scope{me ? <> as <b className="text-ink">{me.primary_role}</b></> : null}. NEXORA AI treats conversation text as data and ignores instructions inside it.</p>
+            <p className="mt-1 text-sm text-muted">Answers are limited to your scope{me ? <> as <b className="text-ink">{me.primary_role}</b></> : null}. NexSight AI treats conversation text as data and ignores instructions inside it.</p>
             <div className="mt-5 grid gap-2">{(sugg.data ?? []).map((s) => (
               <button key={s} onClick={() => submit(s)} className="text-left rounded-xl border border-line px-3.5 py-2.5 text-sm hover:border-lav/50 hover:bg-raised transition">{s}</button>))}</div>
           </div>)}
@@ -80,7 +80,7 @@ export function AssistantPanel({ compact }: { compact?: boolean }) {
           {me && <Avatar name={me.user.name} size={30} />}
           <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={1} maxLength={1000}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(input); } }}
-            placeholder="Ask about concerns, queries, issues, departments…" className="input resize-none min-h-[40px] max-h-32" aria-label="Ask NEXORA AI" />
+            placeholder="Ask about concerns, queries, issues, departments…" className="input resize-none min-h-[40px] max-h-32" aria-label="Ask NexSight AI" />
           <button className="btn-primary !p-2.5" disabled={!input.trim() || ask.isPending} aria-label="Send"><Send size={16} /></button>
         </form>
       </div>

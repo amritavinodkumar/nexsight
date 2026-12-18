@@ -1,4 +1,4 @@
-"""NEXORA AI — permission-scoped retrieval-augmented assistant.
+"""NexSight AI — permission-scoped retrieval-augmented assistant.
 
 Pipeline: intent + entity parsing -> scoped retrieval (structured queries via services.intel and pgvector semantic
 search restricted to the user's readable conversations) -> grounded deterministic answer with record citations ->
@@ -129,7 +129,7 @@ def h_concerns(c: Ctx, p: dict, rising_only=False) -> list[str]:
         lines.append(f"• {sg.title} — {sg.occurrences} messages from {sg.distinct_senders} people, "
                      f"{sg.impact} impact, {sg.trend}, confidence {sg.confidence:.0%}"
                      f"{', verified' if sg.state == 'verified' else ''} {ref}")
-    lines.append("Unless marked verified, these are patterns detected by NEXORA, not confirmed incidents.")
+    lines.append("Unless marked verified, these are patterns detected by NexSight, not confirmed incidents.")
     return lines
 
 
@@ -258,7 +258,7 @@ def h_security(c: Ctx, p: dict) -> list[str]:
     for x in inc[:6]:
         lines.append(f"• {x.kind.replace('_', ' ').capitalize()} — {x.severity} severity, confidence {x.confidence:.0%}, "
                      f"{x.status.replace('_', ' ')} (Security Intelligence #{x.id})")
-    lines.append("NEXORA never accuses or acts on individuals; every flag requires review by an authorised person.")
+    lines.append("NexSight never accuses or acts on individuals; every flag requires review by an authorised person.")
     return lines
 
 
@@ -333,7 +333,7 @@ def answer(db: Session, scope: AccessScope, question: str) -> dict:
     p = parse(question)
     c = Ctx(db, scope)
     if not scope.can("use_assistant"):
-        return {"answer": "NEXORA AI is not enabled for your role.", "citations": [], "intent": "denied"}
+        return {"answer": "NexSight AI is not enabled for your role.", "citations": [], "intent": "denied"}
     handler = HANDLERS.get(p["intent"])
     lines = handler(c, p) if handler else semantic_search(c, question)
     if p["departments"] and scope.department_ids is not None:

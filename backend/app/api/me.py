@@ -16,7 +16,7 @@ NAV = [  # (key, label, path, predicate)
     ("departments", "Departments", "/departments", lambda s: s.insight_scope in ("institution", "division")
      or (s.insight_scope == "department" and len(s.department_ids or []) > 1)),
     ("security", "Security Intelligence", "/security", lambda s: s.can("view_security_conduct") or s.can("view_security_scam")),
-    ("assistant", "NEXORA AI", "/assistant", lambda s: s.can("use_assistant")),
+    ("assistant", "NexSight AI", "/assistant", lambda s: s.can("use_assistant")),
     ("reports", "Reports", "/reports", lambda s: s.can("generate_reports")),
     ("notifications", "Notifications", "/notifications", lambda s: True),
     ("admin", "Administration", "/admin", lambda s: s.can("admin_identity") or s.can("admin_sources") or s.can("view_audit")),

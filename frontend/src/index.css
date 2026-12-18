@@ -1,4 +1,4 @@
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 @tailwind base;
@@ -6,47 +6,62 @@
 @tailwind utilities;
 
 /* ------------------------------------------------------------------ tokens
-   Dark: deep navy canvas, charcoal-blue surfaces, lavender (AI/primary), cyan (live data), muted azure,
-   amber (attention), rose (critical), mint (resolved). Light: paper canvas with the same hue family. */
+   NexSight "glass over light" system. Dark: near-black canvas with luminous streak art behind frosted
+   charcoal cards. Light: pastel dusk sky with white cards. Accents: periwinkle (lav, primary/AI), pink (rose,
+   critical), orange (amber, attention), green (mint, resolved), sky (azure), teal (cyan).
+   Solid accent pills use --on-accent for text so contrast holds in both themes. */
 :root, .light {
-  --canvas: 243 244 249; --surface: 255 255 255; --raised: 248 249 253; --sunken: 236 238 246;
-  --line: 226 229 240; --line-strong: 203 208 228;
-  --ink: 20 25 50; --muted: 87 95 130; --faint: 140 147 178;
-  --lav: 109 84 232; --cyan: 8 145 178; --azure: 59 102 214; --amber: 196 120 18; --rose: 210 58 92; --mint: 16 150 110;
-  --shadow: 40 46 90;
+  --canvas: 238 234 242; --surface: 255 255 255; --raised: 244 244 248; --sunken: 236 236 241;
+  --line: 229 229 236; --line-strong: 208 208 220;
+  --ink: 17 17 22; --muted: 88 88 102; --faint: 136 136 150;
+  --lav: 84 104 230; --cyan: 15 118 110; --azure: 29 110 200; --amber: 214 76 8; --rose: 214 46 122; --mint: 21 128 61;
+  --on-accent: 255 255 255;
+  --panel-alpha: 0.9; --shadow: 60 50 90;
   color-scheme: light;
 }
 .dark {
-  --canvas: 9 13 28; --surface: 16 22 44; --raised: 22 30 58; --sunken: 12 17 35;
-  --line: 34 43 78; --line-strong: 52 63 108;
-  --ink: 230 233 246; --muted: 150 158 196; --faint: 104 113 152;
-  --lav: 169 155 255; --cyan: 61 214 232; --azure: 110 146 245; --amber: 245 182 84; --rose: 244 114 145; --mint: 74 222 166;
-  --shadow: 0 0 0;
+  --canvas: 7 7 9; --surface: 27 27 31; --raised: 40 40 46; --sunken: 18 18 21;
+  --line: 48 48 55; --line-strong: 70 70 80;
+  --ink: 245 245 247; --muted: 165 165 176; --faint: 115 115 128;
+  --lav: 128 146 255; --cyan: 64 214 196; --azure: 94 178 250; --amber: 255 110 38; --rose: 244 90 160; --mint: 84 220 120;
+  --on-accent: 12 12 15;
+  --panel-alpha: 0.78; --shadow: 0 0 0;
   color-scheme: dark;
 }
 
 @layer base {
-  html, body, #root { height: 100%; }
+  html, body, #root { min-height: 100%; }
   body { @apply bg-canvas text-ink font-sans antialiased; font-feature-settings: "cv11", "ss01"; }
-  h1, h2, h3, h4 { @apply font-display tracking-tight; }
+  h1, h2, h3, h4 { @apply font-display; }
+  h1, h2 { @apply tracking-tight; }
   ::selection { background: rgb(var(--lav) / 0.3); }
-  *:focus-visible { outline: 2px solid rgb(var(--lav)); outline-offset: 2px; border-radius: 6px; }
+  *:focus-visible { outline: 2px solid rgb(var(--lav)); outline-offset: 2px; border-radius: 10px; }
   ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)); border-radius: 8px; border: 3px solid rgb(var(--canvas)); }
+  ::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)); border-radius: 8px; border: 3px solid transparent; background-clip: padding-box; }
   ::-webkit-scrollbar-track { background: transparent; }
 }
 
 @layer components {
-  .panel { @apply bg-surface border border-line rounded-2xl shadow-panel; }
+  /* frosted card */
+  .panel { @apply rounded-[22px] border border-line/70 shadow-panel; background: rgb(var(--surface) / var(--panel-alpha));
+    -webkit-backdrop-filter: blur(22px) saturate(140%); backdrop-filter: blur(22px) saturate(140%); }
   .panel-pad { @apply p-5; }
-  .eyebrow { @apply text-2xs uppercase tracking-[0.14em] font-semibold text-faint; }
-  .btn { @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none; }
-  .btn-primary { @apply btn bg-lav text-white hover:bg-lav/90 dark:text-[#120d2e]; }
+  /* nested card inside a panel */
+  .tile { @apply rounded-2xl bg-raised/80 border border-line/50; }
+  /* glass pill used in the top bar */
+  .glass { @apply border border-line/70; background: rgb(var(--surface) / var(--panel-alpha));
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .eyebrow { @apply text-xs font-medium text-muted; }
+  .btn { @apply inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none; }
+  .btn-primary { @apply btn bg-ink text-canvas hover:bg-ink/85; }
+  .btn-accent { @apply btn bg-lav text-on-accent hover:bg-lav/90; }
   .btn-ghost { @apply btn text-muted hover:text-ink hover:bg-raised; }
-  .btn-outline { @apply btn border border-line text-ink hover:bg-raised; }
-  .input { @apply w-full rounded-lg border border-line bg-sunken/60 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-lav/60 focus:outline-none focus:ring-2 focus:ring-lav/20; }
-  .chip { @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold; }
+  .btn-outline { @apply btn border border-line-strong/70 text-ink hover:bg-raised; }
+  .icon-btn { @apply grid h-10 w-10 place-items-center rounded-full transition-colors shrink-0; }
+  .input { @apply w-full rounded-xl border border-line bg-sunken/70 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-lav/60 focus:outline-none focus:ring-2 focus:ring-lav/20; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-semibold; }
   .tabular { font-variant-numeric: tabular-nums; }
   .hairline { background-image: linear-gradient(90deg, transparent, rgb(var(--line-strong)), transparent); height: 1px; }
   .grid-bg { background-image: radial-gradient(rgb(var(--line)) 1px, transparent 1px); background-size: 18px 18px; }
+  .dashed-card { @apply rounded-[22px] border-2 border-dashed border-line-strong/70; }
 }

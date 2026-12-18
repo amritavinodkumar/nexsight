@@ -39,8 +39,8 @@ class FakeGraph:
                 self.throttle_once = False
                 return httpx.Response(429, headers={"Retry-After": "1"}, json={"error": {"code": "TooManyRequests"}})
             return httpx.Response(200, json={"value": [
-                {"userId": STUDENT["id"], "displayName": STUDENT["displayName"], "email": "stu1@students.nexora-demo.edu", "roles": []},
-                {"userId": TEACHER["id"], "displayName": TEACHER["displayName"], "email": "tch1@nexora-demo.edu", "roles": ["owner"]}]})
+                {"userId": STUDENT["id"], "displayName": STUDENT["displayName"], "email": "stu1@students.nexsight-demo.edu", "roles": []},
+                {"userId": TEACHER["id"], "displayName": TEACHER["displayName"], "email": "tch1@nexsight-demo.edu", "roles": ["owner"]}]})
         if p == "/teams/T1/channels/C1/messages/delta":
             if "skiptoken" in str(req.url):  # page 2 of the initial round
                 return httpx.Response(200, json={"value": [msg("M2", "Is the lab record due on Friday?")],

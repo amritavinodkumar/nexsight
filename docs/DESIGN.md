@@ -1,69 +1,88 @@
 # Design system
 
-## About reference research
+## Design direction
 
-The brief asked for research of Dribbble references. **That research could not be performed:** `dribbble.com`
-is not reachable from the environment this was built in (DNS resolution failed and the host is outside the
-network allowlist). Rather than claim inspiration from references never seen, NEXORA uses a deliberate,
-self-contained design system built from the product's own needs, described below.
+The visual language follows a **dashboard design supplied by the product owner** (two screenshots of a
+dark and a light dashboard). NexSight takes that design's structure and feel: a top pill navigation instead of
+a sidebar, a large "Welcome back" heading, a row of metric cards, frosted rounded cards over artwork, and
+solid colour pills. It is applied to NexSight's own content, components and artwork. No images, text or
+assets from the reference are reused. The background artwork is original SVG drawn in
+`components/Backdrop.tsx`.
 
 ## Intent
 
-NEXORA is used by senior people under time pressure, and it handles sensitive material. The interface therefore
+NexSight is used by senior people under time pressure, and it handles sensitive material. The interface therefore
 aims to feel **calm, exact and trustworthy**:
 
-- **Briefing first.** Every dashboard opens with a written briefing: a natural-language summary generated from
-  the same records as the numbers beside it, with a greeting. Charts support the briefing; they don't replace it.
+- **Briefing first.** Every dashboard opens with "Welcome back, *name*!", the identity lens and scope, metric
+  cards, and a *Today's briefing* card. The briefing is a natural-language summary generated from the same
+  scoped records as the numbers beside it.
 - **Evidence is one click away.** Every figure, chart cell and signal drills down to the records behind it, and
   the drill-down respects the viewer's permissions.
-- **Uncertainty is visible.** Confidence meters, *Detected pattern* versus *Verified* badges, "low base" in place
+- **Uncertainty is visible.** Confidence rings, *Detected pattern* versus *Verified* pills, "low base" in place
   of misleading percentages, and explicit notes about what a pattern is and is not.
+- **Provenance is always on screen.** The top bar carries a *Data · Demonstration* (or *Live · Teams*) pill,
+  which becomes a compact *Demo* pill on phones. Demonstration data can never be mistaken for synchronised data.
 - **Sensitive by default.** Conduct content is blurred until a reviewer chooses to reveal it. Restricted areas
-  carry a lock eyebrow and a rose-toned notice.
+  carry a lock and a rose-toned notice.
 
 ## Tokens
 
 Colours are RGB triplets in CSS variables (`src/index.css`), consumed by Tailwind as
 `rgb(var(--token) / <alpha>)`. The same class names therefore work in both themes.
 
-| Token | Dark | Role |
-|---|---|---|
-| `canvas` | deep navy `#0A0F1F` | page background |
-| `surface` / `raised` | navy-charcoal steps | panels, hover and inset areas |
-| `line` / `line-strong` | low-contrast blue-grey | hairlines, focus-adjacent borders |
-| `ink` / `muted` / `faint` | near-white → slate | text hierarchy (contrast checked for body text) |
-| `lav` (lavender) | primary accent | actions, focus, selection, NEXORA AI |
-| `azure` (muted blue), `cyan` | secondary accents | information, confidence meters |
-| `mint` / `amber` / `rose` | status | resolved/healthy · waiting/attention · high-impact/restricted |
+| Token | Dark | Light | Role |
+|---|---|---|---|
+| `canvas` | near-black | pastel lilac (behind the art) | page background |
+| `surface` | charcoal at 78% with blur | white at 90% with blur | frosted cards (`.panel`) |
+| `raised` / `sunken` | lighter / darker charcoal | soft greys | nested tiles (`.tile`), inputs, tab tracks |
+| `ink` / `muted` / `faint` | white → grey | near-black → grey | text hierarchy |
+| `lav` | periwinkle | deeper periwinkle | primary accent, NexSight AI, follow-up |
+| `rose` | pink | magenta | high impact, restricted, waiting |
+| `amber` | orange | burnt orange | attention, pending |
+| `mint` | green | forest green | resolved, rising badge |
+| `azure`, `cyan` | sky, teal | darker sky, teal | information, verified |
+| `on-accent` | near-black | white | text on solid accent pills, chosen for contrast |
 
-Light mode inverts the surfaces to cool paper tones and darkens the accents to keep contrast.
+Light-mode accents are darkened so white pill text keeps contrast. Dark-mode accents are bright, and pills there
+use dark text.
 
 **Category colours** are fixed per concern category (`CATEGORY_COLORS`) and reused across bars, heat-matrix
-headers, donuts and badges, so "Infrastructure" is always the same amber in every view.
+cells, segmented bars and donuts.
 
 ## Type
 
-- **Manrope** (display) for headings and large figures: geometric, slightly condensed and confident.
+- **Plus Jakarta Sans** (display): large, medium-weight, tightly tracked headings (`Welcome back…` at 46px) and
+  big metric numbers.
 - **Inter** (body) for text and tables, with tabular numerals (`.tabular`) in every count.
-- **JetBrains Mono** for identifiers (issue refs `NX-1004`, citation chips `[S108]`, capabilities, audit actions).
-- Eyebrow labels (`.eyebrow`) are small, tracked uppercase that orient without shouting.
+- **JetBrains Mono** for identifiers (issue refs `NX-1004`, citation chips `[S108]`, audit actions).
 
-All fonts are bundled through `@fontsource-variable`, with no third-party font CDN. This keeps the CSP strict and
-avoids leaking usage to external hosts.
+All fonts are bundled through `@fontsource-variable`, with no third-party font CDN. This keeps the CSP strict.
 
 ## Layout and components
 
-- An **asymmetric grid**: the primary narrative column is wider, with supporting evidence alongside
-  (`1.4fr / 1fr`). Lists use two-pane master/detail where scanning matters (Conversations).
-- **Identity lens:** a sidebar card shows who you are and the scope NEXORA has applied (Institution lens,
-  Division lens, Faculty workspace, and so on). Navigation is grouped (Intelligence, Action, Workspace, System)
-  and shows only what the identity can use.
-- **Components** (`components/ui.tsx`): Panel, PageHeader, Badge/Status/Priority/Impact badges, Trend,
-  Confidence, Sparkline, Meter, Figure, Avatar, Skeleton/PageSkeleton, Empty, ErrorState, Restricted, Segmented,
-  Drawer, Modal, Field, KV, Note.
+- **Top bar** (`components/Layout.tsx`):
+  - Left: a round ⋮ menu button that opens a sheet with every section, grouped (Intelligence, Action, Workspace,
+    System), plus the identity lens card; a date pill with the period selector on analytic pages; and the
+    data-provenance pill.
+  - Centre: a *Search or ask… ⌘K* pill.
+  - Right: nav pills (Dashboard plus up to three of the identity's highest-priority sections, with the rest
+    under *More*), a bell, a NexSight AI button (⌘J), and an avatar menu (identity, lens, scope, theme, settings,
+    sign out).
+  - The active pill is inverted: white on dark, black on light.
+- **Cards:** `.panel` (22px radius, frosted), `.tile` for nested cards, and `.glass` for top-bar pills.
+- **Components** (`components/ui.tsx`):
+  - StatCard: label, optional green "+N rising" pill, an icon in a solid circle, and a big number with a unit.
+  - Figure: a tile version of StatCard.
+  - SegmentBar: multi-colour segments with a dot legend.
+  - Confidence and Ring: progress rings.
+  - Solid-pill Badges (Status, Priority and Impact).
+  - Segmented: pill tabs with an inverted active tab.
+  - Also Panel, PageHeader, Drawer (a floating rounded sheet), Modal, Note, Restricted, Empty, and Skeleton.
+- **Buttons:** `.btn-primary` is a contrast pill (ink on canvas). `.btn-accent`, `.btn-ghost` and `.btn-outline`
+  are pills too.
 - **Charts** (`components/charts.tsx`, Recharts): CategoryBars, ActivityArea, IssueFlow, ResponseTrend, Donut,
-  and a HeatMatrix (department × category) with drill-down. Charts use the theme tokens, thin gridlines and
-  tooltips in the panel style.
+  and HeatMatrix. They read the same tokens, so they follow the palette and theme.
 
 ## Motion and states
 
@@ -78,5 +97,5 @@ avoids leaking usage to external hosts.
   buttons, and `aria` labels on inputs and selects.
 - Colour is never the only signal: statuses carry text, trends carry arrows and values, and severity carries a
   label.
-- Responsive from phone to wide desktop. Below `md` the sidebar becomes a horizontal nav strip, and the top bar
-  compresses (icon search, compact *Demo* badge that is never hidden).
+- Responsive from phone to wide desktop. Below `xl` the nav pills move into the ⋮ menu sheet. Below `md` the
+  metric cards form a two-column grid and the provenance pill becomes a compact *Demo* pill, which is never hidden.

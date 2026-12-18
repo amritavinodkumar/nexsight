@@ -9,18 +9,18 @@
 | An HOD does not automatically read private conversations; a teacher does not read all departmental conversations | Raw text needs membership (or `members_and_scope` on standard channels); `insights_only` conversations are never readable. Covered by tests in `tests/test_permissions.py` |
 | Patterns are not incidents | Signals start as *detected*; issues proposed by AI start in *awaiting verification*; UI labels say "detected pattern, not a verified incident" |
 | No automatic accusation or discipline | Conduct and scam flags only create review items; review outcomes (*under review, confirmed, referred to policy process, false positive*) trigger nothing against a person; reports carry the same disclaimer |
-| No acting on behalf of teachers | NEXORA never posts to Teams; query statuses are set by the teacher; response-time figures are labelled descriptive, never performance |
+| No acting on behalf of teachers | NexSight never posts to Teams; query statuses are set by the teacher; response-time figures are labelled descriptive, never performance |
 | Demonstration data never masquerades as live data | `is_demo` on sources, conversations and messages; a persistent *Demonstration data* badge; report headers state *DEMONSTRATION DATA* |
 
 ## Authentication and sessions
 
 - Microsoft Entra ID authorization-code flow with PKCE (MSAL). Tenant allow-list on `tid`. No passwords are handled.
 - Opaque session id in an **HttpOnly, SameSite=Lax** cookie (`Secure` in production). Only a SHA-256 hash of the
-  id is stored (`auth_sessions`). Sessions expire after `NEXORA_SESSION_TTL_HOURS`. Logout destroys the session.
+  id is stored (`auth_sessions`). Sessions expire after `NEXSIGHT_SESSION_TTL_HOURS`. Logout destroys the session.
 - **CSRF:** every non-GET request must send `x-csrf-token` matching the session's token, compared in constant
   time. Combined with SameSite cookies and a same-origin deployment (nginx proxies `/api`), CORS is unnecessary
   in production.
-- Microsoft token caches are encrypted with Fernet (`NEXORA_TOKEN_ENCRYPTION_KEY`) and stored per user. Access
+- Microsoft token caches are encrypted with Fernet (`NEXSIGHT_TOKEN_ENCRYPTION_KEY`) and stored per user. Access
   tokens never reach the browser.
 - Production start-up refuses: demo mode on, default `SECRET_KEY`, a missing token-encryption key, insecure
   cookies, or a default webhook `clientState` when Microsoft is configured.
@@ -60,12 +60,12 @@ the audit log itself does not accumulate sensitive content. Audit entries are vi
   enabled on a delegated source owned by that user.
 - Retention (`Administration → Retention`, default 180 days) **redacts message bodies** older than the window
   daily. Aggregates, issues and audit entries remain.
-- Students are data subjects, not users. NEXORA has no student login and stores only what Teams provides
+- Students are data subjects, not users. NexSight has no student login and stores only what Teams provides
   (display name, UPN) to attribute messages.
 
 ## Monitoring ethics
 
-NEXORA reads only conversations an administrator has explicitly connected, through permissions the tenant
+NexSight reads only conversations an administrator has explicitly connected, through permissions the tenant
 administrator consented to, under policies visible in the admin console. It is not covert monitoring: institutions
 should inform staff and students through their acceptable-use and privacy notices that Teams activity in connected
 spaces is analysed for institutional-improvement and safety purposes, and should involve their data-protection

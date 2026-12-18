@@ -15,7 +15,7 @@ def main(argv: list[str]) -> None:
     elif cmd == "seed-demo":
         from .core.config import get_settings
         if not get_settings().demo_mode:
-            print("Demonstration mode is disabled (NEXORA_DEMO_MODE=false); not seeding synthetic data.")
+            print("Demonstration mode is disabled (NEXSIGHT_DEMO_MODE=false); not seeding synthetic data.")
             return
         init_db()
         from sqlalchemy import select, func

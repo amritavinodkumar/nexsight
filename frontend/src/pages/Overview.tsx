@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { Sparkles, ArrowRight, ShieldAlert, Radar, GraduationCap, Database, UserX, Activity, HeartHandshake, KanbanSquare, CheckCircle2 } from "lucide-react";
+import { Sparkles, ArrowRight, ShieldAlert, Radar, GraduationCap, Database, UserX, Activity, HeartHandshake, KanbanSquare, CheckCircle2,
+  MessageCircleQuestion, Timer, Users, Inbox, Repeat, ClipboardList, PlugZap, ScrollText } from "lucide-react";
 import { useApi, useApp, useMe } from "../lib/app";
 import type { DeptOverview, Issue, Me, QueryRow, QuerySummary, Signal } from "../lib/types";
 import { ActivityArea, Donut, HeatMatrix, IssueFlow, donutColor } from "../components/charts";
-import { Badge, Empty, ErrorState, Figure, PageSkeleton, Panel, StatusBadge, Note, Trend } from "../components/ui";
+import { Badge, Empty, ErrorState, PageSkeleton, Panel, SegmentBar, StatCard, StatusBadge, Note, Trend, statusLabel } from "../components/ui";
 import { DeptLanes, IssueLine, QueryItem, SignalRow } from "../components/widgets";
 import { ago, catColor, dateTime, plural } from "../lib/format";
 
@@ -17,11 +18,9 @@ const CAT_LABELS: Record<string, string> = {
   infrastructure: "Infrastructure problem", administrative: "Administrative issue", communication_gap: "Communication gap",
 };
 
-function greeting(me: Me) {
-  const h = new Date().getHours();
-  const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+function firstName(me: Me) {
   const n = me.user.name.split(" ");
-  return `${part}, ${n[0].endsWith(".") ? n.slice(0, 2).join(" ") : n[0]}`;
+  return n[0].endsWith(".") ? n.slice(0, 2).join(" ") : n[0];
 }
 
 export default function Overview() {
@@ -44,28 +43,62 @@ export default function Overview() {
   }
 }
 
-/* ============================================================== shared briefing band */
-function Briefing({ me, d, lens, children }: { me: Me; d: Dash; lens: string; children?: React.ReactNode }) {
-  const { askAssistant } = useApp();
+/* ============================================================== shared hero + briefing */
+function Hero({ me, d, lens, children }: { me: Me; d: Dash; lens: string; children?: React.ReactNode }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl border border-line bg-surface shadow-panel animate-rise">
-      <div className="absolute inset-y-0 right-0 w-1/2 grid-bg opacity-50 [mask-image:linear-gradient(to_left,black,transparent)]" />
-      <div className="relative grid lg:grid-cols-[1.35fr_1fr] gap-6 p-6">
-        <div>
-          <div className="flex items-center gap-2 eyebrow"><span className="h-1.5 w-1.5 rounded-full bg-cyan animate-pulseDot" />{lens} · briefing · {dateTime(d.generated_at)}</div>
-          <h1 className="mt-2 text-[24px] font-bold">{greeting(me)}.</h1>
-          <ul className="mt-3 space-y-1.5">
-            {(d.narrative ?? []).map((s: string, i: number) => (
-              <li key={i} className="flex gap-2.5 text-[14.5px] leading-relaxed text-muted"><span className="mt-2.5 h-1 w-3 shrink-0 rounded bg-lav/60" /><span>{s}</span></li>))}
-          </ul>
-          <button onClick={() => askAssistant(me.experience === "teacher" ? "Which student questions still need my attention?" : "Which matters require immediate attention?")}
-            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-lav hover:underline"><Sparkles size={14} />Ask what needs attention first<ArrowRight size={14} /></button>
-        </div>
-        {children && <div className="grid grid-cols-2 gap-x-6 gap-y-5 content-center lg:border-l lg:border-line lg:pl-6">{children}</div>}
-      </div>
+    <section className="animate-rise">
+      <h1 className="text-[34px] md:text-[46px] leading-[1.05] font-medium tracking-[-0.03em]">Welcome back, {firstName(me)}!</h1>
+      <p className="mt-2 text-sm text-muted">{lens} · briefing generated {dateTime(d.generated_at)}</p>
+      {children && <div className="mt-7 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">{children}</div>}
     </section>
   );
 }
+
+/** AI narrative card: plain-language summary of what changed, built only from the user's scoped data. */
+function BriefingCard({ me, d, className }: { me: Me; d: Dash; className?: string }) {
+  const { askAssistant } = useApp();
+  const lines: string[] = d.narrative ?? [];
+  return (
+    <Panel title="Today's briefing" eyebrow="NexSight AI" className={className} action={<Badge tone="lav" icon={<Sparkles size={11} />}>Scoped to you</Badge>}>
+      <ul className="space-y-2.5">
+        {lines.map((s, i) => (
+          <li key={i} className="tile flex gap-3 px-3.5 py-3 text-[14px] leading-relaxed text-ink/90">
+            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: ["rgb(var(--rose))", "rgb(var(--lav))", "rgb(var(--amber))", "rgb(var(--mint))"][i % 4] }} />
+            <span>{s}</span></li>))}
+        {!lines.length && <li className="text-sm text-muted">Nothing notable in this period.</li>}
+      </ul>
+      <button onClick={() => askAssistant(me.experience === "teacher" ? "Which student questions still need my attention?" : "Which matters require immediate attention?")}
+        className="btn-primary mt-4 w-full justify-center py-2.5"><Sparkles size={15} />Ask what needs attention first</button>
+    </Panel>
+  );
+}
+
+/** Query lifecycle as a segmented bar (pink waiting, periwinkle follow-up, orange answered, green resolved). */
+function QueryMix({ q, title = "Student query status" }: { q: QuerySummary; title?: string }) {
+  const { setDrill, days } = useApp();
+  const total = q.pending + q.follow_up + q.answered + q.resolved;
+  const responded = total ? Math.round(((q.answered + q.resolved) / total) * 100) : 0;
+  return (
+    <Panel title={title} eyebrow={`Last ${days} days`} action={<button className="btn-ghost text-xs" onClick={() => setDrill({ title: "Student queries waiting", kind: "queries", params: { status: "pending", days } })}>Waiting<ArrowRight size={13} /></button>}>
+      <div className="flex items-end justify-between">
+        <div><div className="font-display text-[40px] font-semibold leading-none tracking-tight tabular">{responded}<span className="text-lg text-muted">%</span></div>
+          <div className="mt-1 text-xs text-muted">received a staff response</div></div>
+        <div className="text-right text-xs text-muted"><div className="tabular text-ink font-semibold">{total}</div>queries</div>
+      </div>
+      <div className="mt-5"><SegmentBar parts={[
+        { label: "Waiting", value: q.pending, color: "rgb(var(--rose))" },
+        { label: "Follow-up", value: q.follow_up, color: "rgb(var(--lav))" },
+        { label: "Answered", value: q.answered, color: "rgb(var(--amber))" },
+        { label: "Resolved", value: q.resolved, color: "rgb(var(--mint))" }]} /></div>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="tile p-3"><div className="text-xs text-muted">Median first response</div><div className="mt-1 font-display text-xl font-semibold tabular">{q.median_response_h != null ? `${q.median_response_h}h` : "—"}</div></div>
+        <div className="tile p-3"><div className="text-xs text-muted">Oldest waiting</div><div className="mt-1 font-display text-xl font-semibold tabular">{Math.round(q.oldest_pending_h / 24)}<span className="text-sm text-muted"> days</span></div></div>
+      </div>
+    </Panel>
+  );
+}
+
+const up = (n: number, label: string) => n > 0 ? <Badge tone="mint">+{n} {label}</Badge> : undefined;
 
 /* ============================================================== principal / director / dean */
 function Leadership({ me, d, variant }: { me: Me; d: Dash; variant: "institution" | "division" }) {
@@ -74,22 +107,31 @@ function Leadership({ me, d, variant }: { me: Me; d: Dash; variant: "institution
   const deps: DeptOverview[] = d.departments;
   return (
     <div className="space-y-5">
-      <Briefing me={me} d={d} lens={variant === "institution" ? "Institution" : me.divisions.map((x) => x.name).join(", ") || "Division"}>
-        <Figure label="Recurring concerns" value={d.signal_counts.total} sub={<>{d.signal_counts.high} high impact · {d.signal_counts.rising} rising</>} tone={d.signal_counts.high ? "rose" : undefined} />
-        <Figure label="Open issues" value={d.issue_counts.open} sub={<>{d.issue_counts.awaiting_verification} need verification</>}
-          onClick={() => setDrill({ title: "Open issues", kind: "issues", params: {} })} />
-        <Figure label="Queries waiting" value={d.queries.pending + d.queries.follow_up} sub={<>oldest {Math.round(d.queries.oldest_pending_h / 24)} days</>} tone="amber"
-          onClick={() => setDrill({ title: "Student queries waiting", kind: "queries", params: { status: "pending", days } })} />
-        {d.security ? <Figure label="Security flags" value={d.security.open} sub={<>{d.security.high} high severity · restricted</>} tone={d.security.high ? "rose" : undefined} />
-          : <Figure label="Median first response" value={d.queries.median_response_h != null ? `${d.queries.median_response_h}h` : "—"} sub="to student queries" />}
-      </Briefing>
+      <Hero me={me} d={d} lens={variant === "institution" ? "Institution lens · all departments" : `Division lens · ${me.divisions.map((x) => x.name).join(", ") || "Division"}`}>
+        <StatCard label="Recurring concerns" value={d.signal_counts.total} icon={<Radar size={18} />} tone="rose" badge={up(d.signal_counts.rising, "rising")}
+          sub={<>{d.signal_counts.high} high impact · detected patterns</>} />
+        <StatCard label="Open issues" value={d.issue_counts.open} icon={<KanbanSquare size={18} />} tone="lav"
+          sub={<>{d.issue_counts.awaiting_verification} need verification</>} onClick={() => setDrill({ title: "Open issues", kind: "issues", params: {} })} />
+        <StatCard label="Queries waiting" value={d.queries.pending + d.queries.follow_up} icon={<MessageCircleQuestion size={18} />} tone="amber"
+          sub={<>oldest {Math.round(d.queries.oldest_pending_h / 24)} days</>} onClick={() => setDrill({ title: "Student queries waiting", kind: "queries", params: { status: "pending", days } })} />
+        {d.security ? <StatCard label="Security flags" value={d.security.open} icon={<ShieldAlert size={18} />} tone="rose" sub={<>{d.security.high} high severity · restricted</>} />
+          : <StatCard label="Median first response" value={d.queries.median_response_h ?? "—"} unit={d.queries.median_response_h != null ? "h" : undefined} icon={<Timer size={18} />} tone="mint" sub="to student queries" />}
+      </Hero>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr] items-start gap-5">
+        <BriefingCard me={me} d={d} />
+        <QueryMix q={d.queries} />
+        <Panel title="Concern mix" eyebrow="By category">
+          <CategoryList cats={d.categories.slice(0, 7)} />
+        </Panel>
+      </div>
 
       {variant === "division" && (
         <Panel eyebrow="Division lens" title="Department comparison" action={<Link to="/departments" className="btn-ghost text-xs">Departments<ArrowRight size={13} /></Link>}>
           <DeptLanes rows={deps} />
         </Panel>)}
 
-      <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[1.6fr_1fr] items-start gap-5">
         <Panel eyebrow={`Last ${days} days · student messages`} title="Where concerns are concentrated"
           action={<Link to="/pulse" className="btn-ghost text-xs">Institutional Pulse<ArrowRight size={13} /></Link>}>
           <HeatMatrix rows={d.matrix} categories={cats} labels={CAT_LABELS} />
@@ -130,8 +172,8 @@ function Leadership({ me, d, variant }: { me: Me; d: Dash; variant: "institution
             <p className="mt-3 text-2xs text-faint">Large percentages on small counts can mislead; check the absolute numbers.</p>
           </Panel>
         ) : (
-          <Panel eyebrow="Concern mix" title="Categories across your division">
-            <CategoryList cats={d.categories} />
+          <Panel eyebrow="Silent Signals" title="More emerging patterns">
+            {d.signals.length > 6 ? d.signals.slice(6, 12).map((s: Signal) => <SignalRow key={s.id} s={s} dense />) : <Empty icon={<Radar size={18} />} title="No further patterns" />}
           </Panel>)}
       </div>
     </div>
@@ -142,13 +184,13 @@ function CategoryList({ cats }: { cats: { category: string; label: string; value
   const { setDrill, days } = useApp();
   const max = Math.max(1, ...cats.map((c) => c.value));
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {cats.map((c) => (
         <button key={c.category} onClick={() => setDrill({ title: c.label, kind: "concerns", params: { category: c.category, days } })}
           className="w-full flex items-center gap-3 text-left group">
-          <span className="w-40 text-sm text-muted group-hover:text-ink truncate">{c.label}</span>
-          <span className="flex-1 h-2 rounded-full bg-line/60 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${(c.value / max) * 100}%`, background: catColor(c.category) }} /></span>
-          <span className="w-8 text-right text-sm tabular">{c.value}</span>
+          <span className="w-36 text-sm text-muted group-hover:text-ink truncate">{c.label}</span>
+          <span className="flex-1 h-2 rounded-full bg-line-strong/40 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${(c.value / max) * 100}%`, background: catColor(c.category) }} /></span>
+          <span className="w-8 text-right text-sm font-medium tabular">{c.value}</span>
         </button>))}
     </div>
   );
@@ -162,14 +204,19 @@ function DepartmentDesk({ me, d }: { me: Me; d: Dash }) {
   const maxClass = Math.max(1, ...classes.map((c) => c.total));
   return (
     <div className="space-y-5">
-      <Briefing me={me} d={d} lens={scopeDepts.map((x) => x.name).join(" · ") || "Department"}>
-        <Figure label="Pending queries" value={d.queries.pending + d.queries.follow_up} tone="amber"
+      <Hero me={me} d={d} lens={`Department lens · ${scopeDepts.map((x) => x.name).join(" · ") || "Department"}`}>
+        <StatCard label="Pending queries" value={d.queries.pending + d.queries.follow_up} icon={<MessageCircleQuestion size={18} />} tone="amber"
           sub={<>{d.departments.reduce((a: number, x: DeptOverview) => a + x.stale_queries, 0)} waiting &gt; 3 days</>}
           onClick={() => setDrill({ title: "Pending student queries", kind: "queries", params: { status: "pending", days: 60 } })} />
-        <Figure label="Recurring concerns" value={d.signal_counts.total} sub={<>{d.signal_counts.rising} rising or new</>} />
-        <Figure label="Open issues" value={d.issue_counts.open} sub={<>{d.issue_counts.overdue} past due</>} tone={d.issue_counts.overdue ? "rose" : undefined} />
-        <Figure label="Median first response" value={d.queries.median_response_h != null ? `${d.queries.median_response_h}h` : "—"} sub="to student queries" />
-      </Briefing>
+        <StatCard label="Recurring concerns" value={d.signal_counts.total} icon={<Radar size={18} />} tone="rose" badge={up(d.signal_counts.rising, "rising")} sub="detected patterns, not verified incidents" />
+        <StatCard label="Open issues" value={d.issue_counts.open} icon={<KanbanSquare size={18} />} tone="lav" sub={<>{d.issue_counts.overdue} past due</>} />
+        <StatCard label="Median first response" value={d.queries.median_response_h ?? "—"} unit={d.queries.median_response_h != null ? "h" : undefined} icon={<Timer size={18} />} tone="mint" sub="to student queries" />
+      </Hero>
+
+      <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] items-start gap-5">
+        <BriefingCard me={me} d={d} />
+        <QueryMix q={d.queries} />
+      </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] gap-5">
         <Panel eyebrow="Class-wise" title="Concerns by class" action={<Badge>{days} days</Badge>}>
@@ -181,11 +228,11 @@ function DepartmentDesk({ me, d }: { me: Me; d: Dash }) {
                     <span className="font-semibold">{c.class}</span>
                     <span className="text-xs text-muted">{c.total} concerns{c.pending_queries ? ` · ${c.pending_queries} queries waiting` : ""}</span>
                   </div>
-                  <div className="mt-1.5 flex h-3 overflow-hidden rounded-full bg-line/50" style={{ width: `${Math.max(18, (c.total / maxClass) * 100)}%` }}>
+                  <div className="mt-1.5 flex h-3 gap-0.5 overflow-hidden rounded-full" style={{ width: `${Math.max(18, (c.total / maxClass) * 100)}%` }}>
                     {Object.keys(CAT_LABELS).filter((k) => c[k]).map((k) => (
                       <button key={k} title={`${CAT_LABELS[k]}: ${c[k]}`} aria-label={`${c.class} ${CAT_LABELS[k]} ${c[k]}`}
                         onClick={() => setDrill({ title: `${c.class} · ${CAT_LABELS[k]}`, kind: "concerns", params: { category: k, days } })}
-                        className="h-full hover:opacity-80" style={{ width: `${(c[k] / c.total) * 100}%`, background: `var(--x)`, ["--x" as string]: catVar(k) }} />))}
+                        className="h-full rounded-full hover:opacity-80" style={{ width: `${(c[k] / c.total) * 100}%`, background: `var(--x)`, ["--x" as string]: catVar(k) }} />))}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-3 text-2xs text-faint">
                     {Object.keys(CAT_LABELS).filter((k) => c[k]).sort((a, b) => c[b] - c[a]).slice(0, 4).map((k) => <span key={k}>{CAT_LABELS[k]} {c[k]}</span>)}
@@ -204,13 +251,13 @@ function DepartmentDesk({ me, d }: { me: Me; d: Dash }) {
         </Panel>
         <Panel eyebrow="Faculty response patterns" title="Who is carrying the query load">
           <table className="w-full text-sm">
-            <thead><tr className="eyebrow text-left"><th className="pb-2 font-semibold">Faculty</th><th className="pb-2 text-right font-semibold">Open</th><th className="pb-2 text-right font-semibold">Responded</th><th className="pb-2 text-right font-semibold">Median</th></tr></thead>
+            <thead><tr className="text-xs text-muted text-left"><th className="pb-2 font-semibold">Faculty</th><th className="pb-2 text-right font-semibold">Open</th><th className="pb-2 text-right font-semibold">Responded</th><th className="pb-2 text-right font-semibold">Median</th></tr></thead>
             <tbody>{(d.faculty_response as any[]).map((f) => (
               <tr key={f.name} className="border-t border-line/70"><td className="py-2">{f.name}</td><td className="py-2 text-right tabular">{f.open}</td>
                 <td className="py-2 text-right tabular text-muted">{f.responded}/{f.queries}</td><td className="py-2 text-right tabular text-muted">{f.median_response_h != null ? `${f.median_response_h}h` : "—"}</td></tr>))}
             </tbody>
           </table>
-          <Note tone="amber">Descriptive only. Response time depends on timetables, leave, and whether questions were answered in class. NEXORA never treats a delay as negligence.</Note>
+          <Note tone="amber">Descriptive only. Response time depends on timetables, leave, and whether questions were answered in class. NexSight never treats a delay as negligence.</Note>
         </Panel>
       </div>
 
@@ -226,9 +273,7 @@ function DepartmentDesk({ me, d }: { me: Me; d: Dash }) {
     </div>
   );
 }
-const catVar = (k: string) => ({ academic_question: "rgb(var(--azure))", examination: "rgb(var(--lav))", assignment: "#8b7cf6",
-  timetable: "rgb(var(--cyan))", faculty_concern: "#7dd3fc", student_welfare: "rgb(var(--rose))", infrastructure: "rgb(var(--amber))",
-  administrative: "#c4a484", communication_gap: "rgb(var(--mint))" } as Record<string, string>)[k];
+const catVar = (k: string) => catColor(k);
 
 /* ============================================================== teacher */
 function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
@@ -236,26 +281,27 @@ function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
   const pending: QueryRow[] = d.pending_queries;
   return (
     <div className="space-y-5">
-      <section className="rounded-2xl border border-line bg-surface p-6 shadow-panel animate-rise relative overflow-hidden">
-        <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-lav/10 blur-2xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="eyebrow flex items-center gap-2"><GraduationCap size={13} />Your attention today</div>
-            <h1 className="mt-2 text-[24px] font-bold">{greeting(me)}.</h1>
-            <p className="mt-2 text-[17px] leading-relaxed text-ink/90">{d.daily_summary}</p>
+      <Hero me={me} d={d} lens="Faculty workspace · your classes and students">
+        <StatCard label="Pending questions" value={q.pending} icon={<Inbox size={18} />} tone="amber" sub="may need your response" />
+        <StatCard label="Follow-up" value={q.follow_up} icon={<Repeat size={18} />} tone="lav" sub="students asked again" />
+        <StatCard label="Resolved" value={q.resolved} icon={<CheckCircle2 size={18} />} tone="mint" sub="last 60 days" />
+        <StatCard label="Median first response" value={q.median_response_h ?? "—"} unit={q.median_response_h != null ? "h" : undefined} icon={<Timer size={18} />} tone="azure" sub="descriptive, never a judgement" />
+      </Hero>
+
+      <section className="panel animate-rise p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl">
+            <div className="eyebrow flex items-center gap-2"><GraduationCap size={14} />Your attention today</div>
+            <p className="mt-2 text-[18px] leading-relaxed">{d.daily_summary}</p>
             {(d.narrative as string[]).slice(1).map((s, i) => <p key={i} className="mt-1 text-sm text-muted">{s}</p>)}
           </div>
-          <div className="flex gap-8">
-            <Figure label="Pending" value={q.pending} tone="amber" />
-            <Figure label="Follow-up" value={q.follow_up} tone="lav" />
-            <Figure label="Resolved (60d)" value={q.resolved} tone="mint" />
-          </div>
         </div>
-        <div className="relative mt-5 flex flex-wrap gap-2">
-          {(d.teaching as any[]).map((t) => (
-            <span key={t.subject + t.class} className="inline-flex items-center gap-2 rounded-lg border border-line bg-raised px-2.5 py-1 text-xs">
+        <div className="mt-4 flex flex-wrap gap-2">
+          {(d.teaching as any[]).map((t, i) => (
+            <span key={t.subject + t.class} className="inline-flex items-center gap-2 rounded-full bg-raised px-3 py-1.5 text-xs">
+              <span className="h-2 w-2 rounded-full" style={{ background: ["rgb(var(--rose))", "rgb(var(--lav))", "rgb(var(--amber))", "rgb(var(--mint))"][i % 4] }} />
               <span className="font-semibold">{t.subject}</span><span className="text-faint">{t.class}</span>
-              {t.pending > 0 && <span className="rounded bg-amber/15 px-1 font-bold text-amber tabular">{t.pending}</span>}
+              {t.pending > 0 && <span className="rounded-full bg-amber px-1.5 font-bold text-on-accent tabular">{t.pending}</span>}
             </span>))}
         </div>
       </section>
@@ -265,7 +311,7 @@ function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
           {pending.length ? <div className="space-y-2">{pending.slice(0, 7).map((x) => <QueryItem key={x.id} q={x} canAct />)}</div>
             : <Empty icon={<CheckCircle2 size={18} />} title="You're all caught up">No student questions currently appear to need your response.</Empty>}
           {pending.length > 7 && <Link to="/queries" className="mt-3 inline-flex text-sm text-lav hover:underline">+{pending.length - 7} more in the query desk</Link>}
-          <p className="mt-3 text-2xs text-faint">NEXORA infers “may need a response” from the conversation. Mark items when you've answered in class or elsewhere — it never replies on your behalf.</p>
+          <p className="mt-3 text-2xs text-faint">NexSight infers “may need a response” from the conversation. Mark items when you've answered in class or elsewhere — it never replies on your behalf.</p>
         </Panel>
         <div className="space-y-5">
           <Panel eyebrow="Distribution" title="What students are asking about">
@@ -277,7 +323,7 @@ function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
             </div>
             <div className="mt-4 grid grid-cols-4 gap-2">
               {q.age_buckets.map((b) => (
-                <div key={b.name} className="rounded-lg bg-raised p-2 text-center"><div className="font-display text-lg font-bold tabular">{b.value}</div><div className="text-2xs text-faint">{b.name}</div></div>))}
+                <div key={b.name} className="tile p-2 text-center"><div className="font-display text-lg font-semibold tabular">{b.value}</div><div className="text-2xs text-faint">{b.name}</div></div>))}
             </div>
           </Panel>
           <Panel eyebrow="Repeated questions" title="Asked more than once">
@@ -293,7 +339,7 @@ function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
         </div>
       </div>
       {d.signals.length > 0 && (
-        <Panel eyebrow="In your classes" title="Patterns NEXORA noticed">
+        <Panel eyebrow="In your classes" title="Patterns NexSight noticed">
           <div className="grid md:grid-cols-2 gap-x-8">{d.signals.slice(0, 6).map((s: Signal) => <SignalRow key={s.id} s={s} />)}</div>
         </Panel>)}
     </div>
@@ -304,10 +350,13 @@ function TeacherWorkspace({ me, d }: { me: Me; d: Dash }) {
 function WelfareDesk({ me, d }: { me: Me; d: Dash }) {
   return (
     <div className="space-y-5">
-      <Briefing me={me} d={d} lens="Student welfare">
-        <Figure label="Conduct flags" value={d.incidents.filter((x: any) => x.status === "flagged").length} sub="awaiting first review" tone="rose" />
-        <Figure label="Welfare patterns" value={d.signals.length} sub="across all departments" />
-      </Briefing>
+      <Hero me={me} d={d} lens="Welfare desk · restricted workspace">
+        <StatCard label="Conduct flags" value={d.incidents.filter((x: any) => x.status === "flagged").length} icon={<ShieldAlert size={18} />} tone="rose" sub="awaiting first human review" />
+        <StatCard label="Under review" value={d.incidents.filter((x: any) => x.status === "under_review").length} icon={<ClipboardList size={18} />} tone="amber" sub="being handled by a person" />
+        <StatCard label="Wellbeing patterns" value={d.signals.length} icon={<HeartHandshake size={18} />} tone="lav" sub="across all departments" />
+        <StatCard label="Welfare issues" value={d.issues.length} icon={<Users size={18} />} tone="mint" sub="open follow-through" />
+      </Hero>
+      <BriefingCard me={me} d={d} />
       <Note tone="rose">Restricted workspace. Flags indicate language that <b>may</b> warrant a sensitive, human-led follow-up. They are not findings and must never be used for automatic disciplinary decisions. Every view is audited.</Note>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <Panel eyebrow="Restricted" title="Potential conduct incidents" action={<Link to="/security" className="btn-ghost text-xs">Review queue<ArrowRight size={13} /></Link>}>
@@ -333,15 +382,17 @@ function OperationsDesk({ me, d }: { me: Me; d: Dash }) {
   const cols = ["new", "awaiting_verification", "verified", "assigned", "in_progress"];
   return (
     <div className="space-y-5">
-      <Briefing me={me} d={d} lens="Operations">
-        {d.by_status.filter((x: any) => cols.includes(x.status)).slice(0, 4).map((x: any) => <Figure key={x.status} label={x.status.replace(/_/g, " ")} value={x.value} />)}
-      </Briefing>
+      <Hero me={me} d={d} lens="Operations desk · issue follow-through">
+        {d.by_status.filter((x: any) => cols.includes(x.status)).slice(0, 4).map((x: any, i: number) => (
+          <StatCard key={x.status} label={statusLabel(x.status)} value={x.value} icon={<KanbanSquare size={18} />} tone={(["lav", "amber", "cyan", "rose"] as const)[i]} />))}
+      </Hero>
+      <BriefingCard me={me} d={d} />
       <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-5">
         {cols.map((c) => (
-          <div key={c} className="rounded-2xl border border-line bg-sunken/50 p-3 min-h-[200px]">
+          <div key={c} className="panel p-3 min-h-[200px]">
             <div className="flex items-center justify-between px-1 mb-2"><StatusBadge status={c} /><span className="text-xs text-faint tabular">{d.issues.filter((i: Issue) => i.status === c).length}</span></div>
             <div className="space-y-2">{d.issues.filter((i: Issue) => i.status === c).map((i: Issue) => (
-              <Link key={i.id} to={`/issues/${i.id}`} className="block rounded-xl border border-line bg-surface p-3 hover:border-line-strong">
+              <Link key={i.id} to={`/issues/${i.id}`} className="tile block p-3 hover:border-line-strong">
                 <div className="font-mono text-2xs text-faint">{i.ref} · {i.department}</div>
                 <div className="mt-1 text-sm font-medium leading-snug">{i.title}</div>
                 <div className="mt-2 flex items-center justify-between text-2xs text-muted"><span>{i.assignee ?? "Unassigned"}</span><span>{ago(i.updated_at)}</span></div>
@@ -357,12 +408,12 @@ function OperationsDesk({ me, d }: { me: Me; d: Dash }) {
 function PlatformDesk({ me, d }: { me: Me; d: Dash }) {
   return (
     <div className="space-y-5">
-      <Briefing me={me} d={d} lens="Platform">
-        <Figure label="Data sources" value={d.sources.length} sub={d.sources.some((s: any) => s.is_demo) ? "includes simulated sources" : "Microsoft Teams"} />
-        <Figure label="Unverified staff" value={d.unverified_users} sub="role mapping pending" tone={d.unverified_users ? "amber" : undefined} />
-        <Figure label="Scam flags" value={d.incidents.length} sub="phishing, impersonation, fraud" tone={d.incidents.length ? "rose" : undefined} />
-        <Figure label="Audit events" value={d.audit_24h} sub="last 24 hours" />
-      </Briefing>
+      <Hero me={me} d={d} lens="Platform administration">
+        <StatCard label="Data sources" value={d.sources.length} icon={<PlugZap size={18} />} tone="lav" sub={d.sources.some((s: any) => s.is_demo) ? "includes simulated sources" : "Microsoft Teams"} />
+        <StatCard label="Unverified staff" value={d.unverified_users} icon={<UserX size={18} />} tone="amber" sub="role mapping pending" />
+        <StatCard label="Scam flags" value={d.incidents.length} icon={<ShieldAlert size={18} />} tone="rose" sub="phishing, impersonation, fraud" />
+        <StatCard label="Audit events" value={d.audit_24h} icon={<ScrollText size={18} />} tone="mint" sub="last 24 hours" />
+      </Hero>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         <Panel eyebrow="Synchronisation" title="Data sources" action={<Link to="/admin/sources" className="btn-ghost text-xs">Manage<ArrowRight size={13} /></Link>}>
           {d.sources.map((s: any) => (
@@ -399,17 +450,17 @@ function PlatformDesk({ me, d }: { me: Me; d: Dash }) {
 function Unverified({ me }: { me: Me }) {
   return (
     <div className="max-w-2xl mx-auto mt-6 panel p-8 animate-rise">
-      <div className="grid h-12 w-12 place-items-center rounded-xl bg-amber/12 text-amber border border-amber/25"><UserX size={22} /></div>
-      <h1 className="mt-4 text-2xl font-bold">Your access is awaiting verification</h1>
-      <p className="mt-2 text-muted leading-relaxed">You signed in successfully as <b className="text-ink">{me.user.name}</b>, but NEXORA could not map your
+      <div className="grid h-12 w-12 place-items-center rounded-full bg-amber text-on-accent"><UserX size={22} /></div>
+      <h1 className="mt-4 text-[28px] font-medium tracking-tight">Your access is awaiting verification</h1>
+      <p className="mt-2 text-muted leading-relaxed">You signed in successfully as <b className="text-ink">{me.user.name}</b>, but NexSight could not map your
         Microsoft identity to an institutional role. None of your Entra ID app roles or group memberships match a role mapping
         configured by your administrator, so no institutional data is shown.</p>
       <ul className="mt-5 space-y-2 text-sm text-muted">
         <li>• An IT administrator can assign your role and departments in <b className="text-ink">Administration → Users &amp; roles</b>.</li>
-        <li>• Alternatively, they can map one of your Microsoft groups to a NEXORA role.</li>
+        <li>• Alternatively, they can map one of your Microsoft groups to a NexSight role.</li>
         <li>• Sign in again after the mapping is updated.</li>
       </ul>
-      <div className="mt-6 rounded-xl bg-raised p-4 text-xs text-muted">Signed in as {me.user.email} · authentication: {me.auth_method === "demo" ? "demonstration identity" : "Microsoft Entra ID"}</div>
+      <div className="tile mt-6 p-4 text-xs text-muted">Signed in as {me.user.email} · authentication: {me.auth_method === "demo" ? "demonstration identity" : "Microsoft Entra ID"}</div>
     </div>
   );
 }

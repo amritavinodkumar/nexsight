@@ -21,7 +21,7 @@ export function SecurityList() {
     <div className="space-y-5">
       <PageHeader eyebrow={<span className="inline-flex items-center gap-1.5"><Lock size={11} />Restricted</span>} title="Security intelligence"
         subtitle={`Your role can review: ${data.domains.map((d) => (d === "conduct" ? "conduct (harassment, bullying, threats)" : "scams & phishing")).join(" and ")}.`} />
-      <Note tone="rose">These are <b>potential</b> incidents detected from context, for human verification only. NEXORA never accuses or acts against individuals, and flags must not be used for automatic disciplinary decisions. Opening an incident is recorded in the audit log.</Note>
+      <Note tone="rose">These are <b>potential</b> incidents detected from context, for human verification only. NexSight never accuses or acts against individuals, and flags must not be used for automatic disciplinary decisions. Opening an incident is recorded in the audit log.</Note>
       <Segmented value={status} onChange={setStatus} options={[{ value: "flagged,under_review", label: "Open" }, { value: "flagged", label: "Unreviewed" },
         { value: "confirmed,referred", label: "Confirmed / referred" }, { value: "false_positive", label: "False positives" }, { value: "", label: "All" }]} />
       {data.items.length ? (

@@ -21,7 +21,7 @@ def authority() -> str:
 def msal_app(cache: msal.SerializableTokenCache | None = None) -> msal.ConfidentialClientApplication:
     s = get_settings()
     if not s.ms_configured:
-        raise MicrosoftNotConfigured("Microsoft Entra ID is not configured (NEXORA_MS_TENANT_ID / CLIENT_ID / CLIENT_SECRET)")
+        raise MicrosoftNotConfigured("Microsoft Entra ID is not configured (NEXSIGHT_MS_TENANT_ID / CLIENT_ID / CLIENT_SECRET)")
     return msal.ConfidentialClientApplication(s.ms_client_id, authority=authority(),
                                               client_credential=s.ms_client_secret, token_cache=cache)
 

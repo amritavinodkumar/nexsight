@@ -53,7 +53,7 @@ export default function Conversations() {
           </div>
         </aside>
         <section className="flex flex-col min-h-0">
-          {current ? <Thread conv={current} focus={focus} /> : <Empty title="Select a conversation">Messages show NEXORA's classification inline so you can see why something was flagged.</Empty>}
+          {current ? <Thread conv={current} focus={focus} /> : <Empty title="Select a conversation">Messages show NexSight's classification inline so you can see why something was flagged.</Empty>}
         </section>
       </div>
     </div>
@@ -93,7 +93,7 @@ function Thread({ conv, focus }: { conv: Conv; focus: number }) {
         </div>))}
       {data && !data.length && <Empty title="No messages match" />}
     </div>
-    <div className="border-t border-line px-4 py-2"><Note>NEXORA is read-only. It never posts or replies in Teams on anyone's behalf.</Note></div>
+    <div className="border-t border-line px-4 py-2"><Note>NexSight is read-only. It never posts or replies in Teams on anyone's behalf.</Note></div>
   </>);
 }
 
@@ -114,7 +114,7 @@ function Bubble({ m, focus }: { m: Msg; focus: boolean }) {
             {ins.is_question && <Badge tone={ins.answer_state === "answered" ? "mint" : ins.answer_state === "unanswered" ? "amber" : "lav"}>{ins.answer_state.replace(/_/g, " ")}</Badge>}
             {ins.subject && <span className="text-faint">{ins.subject}</span>}
             {ins.urgency >= 0.5 && <Badge tone="rose">Urgent language</Badge>}
-            {ins.injection_flag && <Badge tone="rose" icon={<ShieldAlert size={10} />}>Instruction-like text — ignored by NEXORA AI</Badge>}
+            {ins.injection_flag && <Badge tone="rose" icon={<ShieldAlert size={10} />}>Instruction-like text — ignored by NexSight AI</Badge>}
             <span className="text-faint">conf. {Math.round(ins.confidence * 100)}%</span>
           </div>)}
       </div>

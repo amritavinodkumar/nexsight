@@ -34,7 +34,7 @@ export default function Reports() {
   const href = (format: string) => `/api/reports/${active}${qs({ ...params, format })}`;
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="Reports" title="Generate & export" subtitle="Reports are built from the same permission-scoped records you see in NEXORA. Exports are audited." />
+      <PageHeader eyebrow="Reports" title="Generate & export" subtitle="Reports are built from the same permission-scoped records you see in NexSight. Exports are audited." />
       <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr] gap-5">
         <div className="space-y-2">
           {k.data.kinds.map((x) => (
@@ -61,7 +61,7 @@ export default function Reports() {
           {rep.isLoading ? <Skeleton className="h-96" /> : rep.error || !rep.data ? <ErrorState error={rep.error} /> : (
             <article className="panel p-6 md:p-8">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
-                <div><div className="eyebrow">NEXORA report · {rep.data.scope}</div><h2 className="mt-1 font-display text-2xl font-bold">{rep.data.title}</h2>
+                <div><div className="eyebrow">NexSight report · {rep.data.scope}</div><h2 className="mt-1 font-display text-2xl font-bold">{rep.data.title}</h2>
                   <div className="mt-1 text-xs text-muted">Last {rep.data.days} day(s) · prepared for {rep.data.generated_for} · {dateTime(rep.data.generated_at)}</div></div>
                 {rep.data.data_label.startsWith("DEMO") ? <DemoBadge /> : <span className="chip bg-mint/12 text-mint">{rep.data.data_label}</span>}
               </div>

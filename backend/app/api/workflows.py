@@ -188,11 +188,11 @@ def get_issue(iid: int, ctx: Ctx = Depends(require("view_issues"))):
         or i.created_by == ctx.user.id)
     return {**intel.issue_row(i, depts),
             "events": [{"id": e.id, "at": e.at.isoformat(), "kind": e.kind, "from": e.from_value, "to": e.to_value,
-                        "note": e.note, "actor": e.actor.display_name if e.actor else "NEXORA"} for e in i.events],
+                        "note": e.note, "actor": e.actor.display_name if e.actor else "NexSight"} for e in i.events],
             "evidence": sorted(ev, key=lambda x: x["created_at"]), "signal_id": sig.id if sig else None,
             "can_edit": can_edit, "can_assign": can_edit and ctx.scope.can("assign_issues"),
             "assignable": _assignable(ctx, i) if can_edit and ctx.scope.can("assign_issues") else [],
-            "created_by": ctx.db.get(m.User, i.created_by).display_name if i.created_by else "NEXORA (AI-proposed)"}
+            "created_by": ctx.db.get(m.User, i.created_by).display_name if i.created_by else "NexSight (AI-proposed)"}
 
 
 class IssueCreate(BaseModel):

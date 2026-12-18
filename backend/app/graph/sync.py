@@ -90,7 +90,7 @@ class TeamsSync:
                 self.db.add(m.ConversationMember(conversation_id=conv.id, user_id=u.id, role=role, source="graph"))
             else:
                 current[u.id].role = role
-        for uid, cm in current.items():  # membership removed in Teams -> access removed in NEXORA
+        for uid, cm in current.items():  # membership removed in Teams -> access removed in NexSight
             if uid not in seen and cm.source == "graph":
                 self.db.delete(cm)
 
@@ -164,7 +164,7 @@ class TeamsSync:
             self.db.flush()
             if not conv.sync_enabled:
                 continue
-            # Microsoft-authorised membership (drives raw-message visibility in NEXORA)
+            # Microsoft-authorised membership (drives raw-message visibility in NexSight)
             try:
                 if conv.membership_type == "standard":
                     if team_members is None:

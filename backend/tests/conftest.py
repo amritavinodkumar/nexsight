@@ -1,14 +1,14 @@
 """Test configuration: an isolated PostgreSQL database seeded with the deterministic demo institution.
 
-Set NEXORA_TEST_DATABASE_URL to override (default: the local `nexora_test` database)."""
+Set NEXSIGHT_TEST_DATABASE_URL to override (default: the local `nexsight_test` database)."""
 import os
 
-os.environ["NEXORA_DATABASE_URL"] = os.environ.get(
-    "NEXORA_TEST_DATABASE_URL", "postgresql+psycopg://nexora:nexora@localhost:5432/nexora_test")
-os.environ.setdefault("NEXORA_ENV", "test")
-os.environ["NEXORA_TASK_BACKEND"] = "inline"
-os.environ["NEXORA_DEMO_MODE"] = "true"
-os.environ["NEXORA_LLM_PROVIDER"] = "local"
+os.environ["NEXSIGHT_DATABASE_URL"] = os.environ.get(
+    "NEXSIGHT_TEST_DATABASE_URL", "postgresql+psycopg://nexsight:nexsight@localhost:5432/nexsight_test")
+os.environ.setdefault("NEXSIGHT_ENV", "test")
+os.environ["NEXSIGHT_TASK_BACKEND"] = "inline"
+os.environ["NEXSIGHT_DEMO_MODE"] = "true"
+os.environ["NEXSIGHT_LLM_PROVIDER"] = "local"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
