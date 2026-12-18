@@ -1,0 +1,52 @@
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ------------------------------------------------------------------ tokens
+   Dark: deep navy canvas, charcoal-blue surfaces, lavender (AI/primary), cyan (live data), muted azure,
+   amber (attention), rose (critical), mint (resolved). Light: paper canvas with the same hue family. */
+:root, .light {
+  --canvas: 243 244 249; --surface: 255 255 255; --raised: 248 249 253; --sunken: 236 238 246;
+  --line: 226 229 240; --line-strong: 203 208 228;
+  --ink: 20 25 50; --muted: 87 95 130; --faint: 140 147 178;
+  --lav: 109 84 232; --cyan: 8 145 178; --azure: 59 102 214; --amber: 196 120 18; --rose: 210 58 92; --mint: 16 150 110;
+  --shadow: 40 46 90;
+  color-scheme: light;
+}
+.dark {
+  --canvas: 9 13 28; --surface: 16 22 44; --raised: 22 30 58; --sunken: 12 17 35;
+  --line: 34 43 78; --line-strong: 52 63 108;
+  --ink: 230 233 246; --muted: 150 158 196; --faint: 104 113 152;
+  --lav: 169 155 255; --cyan: 61 214 232; --azure: 110 146 245; --amber: 245 182 84; --rose: 244 114 145; --mint: 74 222 166;
+  --shadow: 0 0 0;
+  color-scheme: dark;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { @apply bg-canvas text-ink font-sans antialiased; font-feature-settings: "cv11", "ss01"; }
+  h1, h2, h3, h4 { @apply font-display tracking-tight; }
+  ::selection { background: rgb(var(--lav) / 0.3); }
+  *:focus-visible { outline: 2px solid rgb(var(--lav)); outline-offset: 2px; border-radius: 6px; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: rgb(var(--line-strong)); border-radius: 8px; border: 3px solid rgb(var(--canvas)); }
+  ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+  .panel { @apply bg-surface border border-line rounded-2xl shadow-panel; }
+  .panel-pad { @apply p-5; }
+  .eyebrow { @apply text-2xs uppercase tracking-[0.14em] font-semibold text-faint; }
+  .btn { @apply inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none; }
+  .btn-primary { @apply btn bg-lav text-white hover:bg-lav/90 dark:text-[#120d2e]; }
+  .btn-ghost { @apply btn text-muted hover:text-ink hover:bg-raised; }
+  .btn-outline { @apply btn border border-line text-ink hover:bg-raised; }
+  .input { @apply w-full rounded-lg border border-line bg-sunken/60 px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-lav/60 focus:outline-none focus:ring-2 focus:ring-lav/20; }
+  .chip { @apply inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-2xs font-semibold; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .hairline { background-image: linear-gradient(90deg, transparent, rgb(var(--line-strong)), transparent); height: 1px; }
+  .grid-bg { background-image: radial-gradient(rgb(var(--line)) 1px, transparent 1px); background-size: 18px 18px; }
+}

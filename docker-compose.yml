@@ -1,0 +1,53 @@
+# NEXORA — full stack. `docker compose up --build` then open http://localhost:8080
+# Defaults run DEMONSTRATION mode (synthetic data, no Microsoft credentials). See .env.example and docs/DEPLOYMENT.md.
+x-backend: &backend
+  build: ./backend
+  env_file: .env
+  environment:
+    NEXORA_DATABASE_URL: postgresql+psycopg://nexora:${POSTGRES_PASSWORD:-nexora}@db:5432/nexora
+    NEXORA_REDIS_URL: redis://redis:6379/0
+    NEXORA_TASK_BACKEND: celery
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: nexora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nexora}
+      POSTGRES_DB: nexora
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexora"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    # first boot in demo mode seeds the synthetic institution if it is empty
+    command: sh -c "python -m app.cli init && python -m app.cli seed-demo --if-empty && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --workers 2"
+
+  worker:
+    <<: *backend
+    command: celery -A app.tasks:celery_app worker --loglevel=INFO --concurrency=2
+    healthcheck: { disable: true }
+
+  beat:
+    <<: *backend
+    command: celery -A app.tasks:celery_app beat --loglevel=INFO --schedule /tmp/celerybeat-schedule
+    healthcheck: { disable: true }
+
+  web:
+    build: ./frontend
+    ports: ["8080:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
