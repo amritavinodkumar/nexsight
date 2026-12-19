@@ -8,6 +8,10 @@ Supported (Microsoft Graph v1.0):
   chats         GET /me/chats?$expand=members                            Chat.ReadBasic / Chat.Read (delegated)
   chat messages GET /chats/{id}/messages (filter lastModifiedDateTime)   Chat.Read (delegated, own chats only)
   transcripts   GET /users/{id}/onlineMeetings/getAllTranscripts(...)    OnlineMeetingTranscript.Read.All
+  joined teams  GET /me/joinedTeams                                      Team.ReadBasic.All (delegated)
+
+Source kinds: teams_channels (administrator-chosen teams), chats, meeting_transcripts, and personal (one person's
+own chats plus the channels of the teams they belong to, using only the scopes that person consented to).
 See docs/MICROSOFT_INTEGRATION.md for consent, licensing and protected-API requirements.
 
 Duplicate prevention: Message.graph_id is unique ("<conversation graph id>|<message id>"); upserts update edits and
@@ -94,6 +98,16 @@ class TeamsSync:
             if uid not in seen and cm.source == "graph":
                 self.db.delete(cm)
 
+    def ensure_owner_member(self, conv: m.Conversation) -> None:
+        """Personal sources only list channels the signed-in owner can access, so the owner is a member even when
+        the member list itself can't be read (TeamMember.Read.All needs administrator consent)."""
+        owner = self.source.owner_user_id
+        self.db.flush()  # memberships just added by set_members must be visible to the check below
+        if owner and not self.db.scalar(select(m.ConversationMember).where(
+                m.ConversationMember.conversation_id == conv.id, m.ConversationMember.user_id == owner)):
+            self.db.add(m.ConversationMember(conversation_id=conv.id, user_id=owner, role="member", source="self"))
+            self.db.flush()
+
     # ------------------------------------------------------------------ messages
     def upsert(self, conv: m.Conversation, item: dict, parent: m.Message | None = None) -> str:
         if item.get("messageType") not in (None, "message"):
@@ -174,6 +188,8 @@ class TeamsSync:
                     self.set_members(conv, list(self.g.paged(f"/teams/{team_gid}/channels/{ch['id']}/members")))
             except GraphError as e:
                 self.log("warn", f"members unavailable for {conv.name}: {e}")
+            if self.source.kind == "personal":
+                self.ensure_owner_member(conv)
             self.sync_channel_messages(conv, team_gid, ch["id"])
             self.run.conversations_scanned += 1
 
@@ -225,7 +241,13 @@ class TeamsSync:
                                       department_id=self.depts.get(cfg.get("department")))
                 self.db.add(conv)
                 self.db.flush()
+            if not ch.get("topic"):  # untitled chats (all 1:1s) are named after their members, as Teams shows them
+                names = [x.get("displayName") for x in ch.get("members", []) if x.get("displayName")]
+                if names:
+                    conv.name = ", ".join(names)[:255]
             self.set_members(conv, ch.get("members", []))
+            if self.source.kind == "personal":  # /me/chats lists only chats the owner is in
+                self.ensure_owner_member(conv)
             watermark = _dt(conv.delta_link.split("watermark:")[1]) if (conv.delta_link or "").startswith("watermark:") \
                 else m.utcnow() - timedelta(days=self.settings.initial_sync_days)
             newest = watermark
@@ -238,6 +260,31 @@ class TeamsSync:
             conv.delta_link = f"watermark:{newest.isoformat()}"
             conv.last_synced_at = m.utcnow()
             self.run.conversations_scanned += 1
+
+    # ------------------------------------------------------------------ personal workspace
+    def sync_personal(self) -> None:
+        from ..services.personal import granted_scopes, CHANNEL_SCOPE
+        scopes = granted_scopes(self.db, self.source.owner_user_id)
+        cfg = self.source.config or {}
+        if "Chat.Read" in scopes:
+            self.source.config = {**cfg, "chat_types": cfg.get("chat_types", ["oneOnOne", "group", "meeting"])}
+            self.sync_chats()
+            self.db.commit()
+        else:
+            self.log("warn", "Chat access (Chat.Read) has not been granted; chats were not synchronised.")
+        if not cfg.get("include_channels", True):
+            return
+        if CHANNEL_SCOPE not in scopes:
+            self.log("info", "Team channel messages need ChannelMessage.Read.All, which requires your Microsoft 365 "
+                             "administrator's consent. Only chats were synchronised.")
+            return
+        for team in self.g.paged("/me/joinedTeams", **{"$select": "id,displayName"}):
+            try:
+                self.sync_team(team["id"])
+                self.db.commit()
+            except GraphError as e:
+                self.log("warn", f"team {team.get('displayName', team['id'])}: {e}")
+                self.run.status = "partial"
 
     # ------------------------------------------------------------------ meeting transcripts
     def sync_transcripts(self, organizer_oid: str) -> None:
@@ -278,6 +325,8 @@ class TeamsSync:
                         self.run.status = "partial"
             elif src.kind == "chats":
                 self.sync_chats()
+            elif src.kind == "personal":
+                self.sync_personal()
             elif src.kind == "meeting_transcripts":
                 owner = self.db.get(m.User, src.owner_user_id)
                 self.sync_transcripts(owner.entra_oid)
@@ -310,6 +359,9 @@ def client_for(db: Session, source: m.DataSource) -> GraphClient:
     s = get_settings()
     if source.mode == "application":
         return GraphClient(tokens.app_token)
+    if source.kind == "personal":  # whatever the owner consented to (".default" = all granted delegated scopes)
+        owner = source.owner_user_id
+        return GraphClient(lambda: tokens.delegated_token(db, owner, [tokens.GRAPH_DEFAULT]))
     scopes = ["https://graph.microsoft.com/" + x for x in s.ms_sync_scopes.split()]
     owner = source.owner_user_id
     return GraphClient(lambda: tokens.delegated_token(db, owner, scopes))

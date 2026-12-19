@@ -5,6 +5,9 @@ import { useApp, useMe } from "../lib/app";
 import { api } from "../lib/api";
 import { Badge, KV, Note, PageHeader, PageSkeleton, Panel, Segmented } from "../components/ui";
 import { titleCase } from "../lib/format";
+import { ProfileForm } from "../components/ProfileForm";
+import { emptyProfile, profileValid } from "../lib/profile";
+import type { Profile } from "../lib/types";
 
 const NOTIF: { key: string; label: string; hint: string; cap?: string[] }[] = [
   { key: "query", label: "Student queries", hint: "New questions in your classes and follow-ups.", cap: ["view_own_queries", "view_department_queries"] },
@@ -49,6 +52,7 @@ export default function SettingsPage() {
             {save.isSuccess && !prefs ? null : save.isSuccess && <span className="inline-flex items-center gap-1 text-xs text-mint"><Check size={13} />Saved</span>}</div>
         </Panel>
       </div>
+      <ProfilePanel initial={me.profile} />
       <Panel eyebrow={<span className="inline-flex items-center gap-1.5"><ShieldCheck size={11} />Authorization transparency</span>} title="Why you see what you see">
         <div className="grid gap-6 md:grid-cols-2">
           <div>
@@ -63,13 +67,34 @@ export default function SettingsPage() {
             <div className="eyebrow mb-2">Roles & where they come from</div>
             <div className="space-y-1.5">{me.roles.map((r) => (
               <div key={r.key + r.source} className="flex items-center justify-between rounded-lg border border-line px-3 py-2 text-sm">
-                <span>{r.name}</span><Badge tone={r.source === "admin" ? "amber" : "azure"}>{r.source === "entra_app_role" ? "Entra app role" : r.source === "entra_group" ? "Entra group" : r.source === "demo" ? "Demo claim" : "Admin assignment"}</Badge></div>))}
-              {!me.roles.length && <p className="text-sm text-muted">No roles mapped yet.</p>}</div>
+                <span>{r.name}</span><Badge tone={r.source === "admin" ? "amber" : "azure"}>{r.source === "entra_app_role" ? "Entra app role" : r.source === "entra_group" ? "Entra group" : r.source === "demo" ? "Demo claim" : r.source === "bootstrap" ? "Server bootstrap" : "Admin assignment"}</Badge></div>))}
+              {!me.roles.length && <p className="text-sm text-muted">No institutional role yet — you see only your own Teams conversations. Your profile above never changes this; an administrator assigns roles.</p>}</div>
             <div className="eyebrow mt-4 mb-2">Capabilities</div>
             <div className="flex flex-wrap gap-1.5">{s.capabilities.map((c) => <span key={c} className="chip bg-raised text-muted font-mono text-2xs">{c}</span>)}</div>
           </div>
         </div>
         <div className="mt-4"><Note>Effective access is the intersection of your Microsoft membership, your roles' capabilities, your department/teaching assignments and each conversation's policy. Conversations you are not part of contribute only aggregated insights unless policy allows otherwise. Every check happens on the server.</Note></div>
+      </Panel>
+    </div>
+  );
+}
+
+function ProfilePanel({ initial }: { initial: Profile | null }) {
+  const qc = useQueryClient();
+  const [p, setP] = useState<Profile>(() => ({ ...emptyProfile(), ...(initial ?? {}) }));
+  const [dirty, setDirty] = useState(false);
+  const save = useMutation({ mutationFn: () => api.put("/api/me/profile", p),
+    onSuccess: () => { setDirty(false); qc.invalidateQueries({ queryKey: ["me"] }); qc.invalidateQueries({ queryKey: ["dashboard"] }); } });
+  return (
+    <div id="profile">
+      <Panel eyebrow="About you" title="Your role and responsibilities">
+        <p className="mb-5 text-sm text-muted">NexSight uses this to decide what in your own Teams to bring forward. It's self-described, so it personalises your view but never grants access to other people's conversations.</p>
+        <ProfileForm value={p} onChange={(v) => { setP(v); setDirty(true); }} />
+        <div className="mt-5 flex items-center gap-3">
+          <button className="btn-primary text-xs" disabled={!dirty || !profileValid(p) || save.isPending} onClick={() => save.mutate()}>Save profile</button>
+          {save.isSuccess && !dirty && <span className="inline-flex items-center gap-1 text-xs text-mint"><Check size={13} />Saved</span>}
+          {save.isError && <span className="text-xs text-rose">{(save.error as Error).message}</span>}
+        </div>
       </Panel>
     </div>
   );

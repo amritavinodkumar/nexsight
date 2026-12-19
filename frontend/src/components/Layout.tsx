@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { LayoutDashboard, Activity, MessagesSquare, HelpCircle, Radar, KanbanSquare, Building2, ShieldAlert, Sparkles,
   FileText, Bell, Settings, Wrench, Search, Sun, Moon, LogOut, FlaskConical, Command, ChevronRight, ChevronDown, Radio,
-  MoreVertical, CalendarDays, X } from "lucide-react";
+  MoreVertical, CalendarDays, X, PlugZap } from "lucide-react";
 import { api, qs } from "../lib/api";
 import { useApp, useMe } from "../lib/app";
 import { Avatar, Drawer, Skeleton } from "./ui";
@@ -15,17 +15,17 @@ import { Backdrop } from "./Backdrop";
 const ICONS: Record<string, typeof LayoutDashboard> = {
   overview: LayoutDashboard, pulse: Activity, conversations: MessagesSquare, queries: HelpCircle, signals: Radar,
   issues: KanbanSquare, departments: Building2, security: ShieldAlert, assistant: Sparkles, reports: FileText,
-  notifications: Bell, settings: Settings, admin: Wrench,
+  notifications: Bell, settings: Settings, admin: Wrench, teams: PlugZap,
 };
 const GROUPS: { label: string; keys: string[] }[] = [
   { label: "Intelligence", keys: ["overview", "pulse", "signals", "departments"] },
   { label: "Action", keys: ["queries", "issues", "conversations", "security"] },
-  { label: "Workspace", keys: ["assistant", "reports", "notifications"] },
+  { label: "Workspace", keys: ["assistant", "teams", "reports", "notifications"] },
   { label: "System", keys: ["admin", "settings"] },
 ];
 const LENS: Record<string, string> = {
   institution: "Institution lens", division: "Division lens", department: "Department lens", teacher: "Faculty workspace",
-  welfare: "Welfare desk", operations: "Operations desk", it: "Platform administration", unverified: "Awaiting verification",
+  welfare: "Welfare desk", operations: "Operations desk", it: "Platform administration", unverified: "Awaiting verification", personal: "Your Teams",
 };
 /** Which destinations earn a pill in the top bar, in priority order; the rest live under "More". */
 const PILL_PRIORITY = ["queries", "signals", "issues", "security", "pulse", "admin", "departments", "conversations", "reports"];

@@ -31,7 +31,7 @@ services:
   api:
     <<: *backend
     # first boot in demo mode seeds the synthetic institution if it is empty
-    command: sh -c "python -m app.cli init && python -m app.cli seed-demo --if-empty && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --workers 2"
+    command: sh -c "python -m app.cli init && python -m app.cli purge-demo && python -m app.cli seed-demo --if-empty && uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips '*' --workers 2"
 
   worker:
     <<: *backend

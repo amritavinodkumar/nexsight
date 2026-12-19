@@ -397,7 +397,15 @@ def detect_signals(db: Session) -> list[m.Signal]:
         sig.first_seen, sig.last_seen, sig.confidence, sig.impact, sig.trend = first, last, confidence, impact, trend
         sig.weekly_counts, sig.suggested_action, sig.keywords = weekly, ACTION[cat], keywords
         sig.centroid, sig.updated_at = c["vec"], t
-        sig.evidence = [m.SignalEvidence(message_id=x.id, similarity=round(s, 3)) for x, s in zip(msgs, sims)]
+        # reconcile in place: replacing the collection would INSERT before the orphan DELETE and hit the unique key
+        want = {x.id: round(sv, 3) for x, sv in zip(msgs, sims)}
+        have = {e.message_id: e for e in sig.evidence}
+        for mid_, e in have.items():
+            if mid_ in want:
+                e.similarity = want[mid_]
+            else:
+                sig.evidence.remove(e)
+        sig.evidence.extend(m.SignalEvidence(message_id=k, similarity=v) for k, v in want.items() if k not in have)
         db.flush()
         matched_ids.add(sig.id)
         out.append(sig)

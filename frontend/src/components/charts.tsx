@@ -37,9 +37,9 @@ export function CategoryBars({ data, onPick, height = 260 }: { data: { category:
   );
 }
 
-export function ActivityArea({ data, onPick, height = 240, keys = ["messages", "concerns"] }: { data: Record<string, number | string>[]; onPick?: (week: string) => void; height?: number; keys?: string[] }) {
-  const colors: Record<string, string> = { messages: "rgb(var(--azure))", concerns: "rgb(var(--lav))", questions: "rgb(var(--cyan))" };
-  const names: Record<string, string> = { messages: "All messages", concerns: "Student concerns", questions: "Student queries" };
+export function ActivityArea({ data, onPick, height = 240, keys = ["messages", "concerns"], labels }: { data: Record<string, number | string>[]; onPick?: (week: string) => void; height?: number; keys?: string[]; labels?: Record<string, string> }) {
+  const colors: Record<string, string> = { messages: "rgb(var(--azure))", concerns: "rgb(var(--lav))", questions: "rgb(var(--cyan))", mine: "rgb(var(--mint))" };
+  const names: Record<string, string> = { messages: "All messages", concerns: "Student concerns", questions: "Student queries", ...labels };
   return (
     <ResponsiveContainer width="100%" height={height}>
       <AreaChart data={data} margin={{ left: -18, right: 8, top: 8 }} onClick={(e) => e?.activeLabel && onPick?.(String(e.activeLabel))}>

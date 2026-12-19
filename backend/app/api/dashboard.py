@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
 from ..core.security import get_ctx, Ctx
 from ..core import models as m
-from ..services import intel
+from ..services import intel, personal
 from ..services.narrative import overview_narrative
 from .me import experience
 
@@ -17,8 +17,12 @@ def dashboard(days: int = Query(30, ge=1, le=365), ctx: Ctx = Depends(get_ctx)):
     depts = intel.dept_map(db)
     out: dict = {"experience": exp, "days": days, "generated_at": m.utcnow().isoformat(),
                  "data_mode": _data_mode(db)}
-    if exp == "unverified":
+    if exp == "personal":  # the person's own conversations, analysed in light of their self-described profile
+        out.update(personal.personal_overview(db, s, ctx.user, days))
+        out["narrative"] = personal.personal_narrative(out, ctx.user)
         return out
+    if personal.has_personal_source(db, ctx.user.id):  # role holders who connected their own Teams
+        out["waiting"] = personal.waiting_for_me(db, s, ctx.user, days, limit=8)
     if exp in ("institution", "division", "department"):
         sigs = intel.signals(db, s, state=["detected", "under_review", "verified"])
         iss = intel.issues(db, s, status=intel.OPEN_ISSUE)

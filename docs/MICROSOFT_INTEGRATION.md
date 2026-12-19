@@ -1,8 +1,64 @@
 # Microsoft Entra ID & Microsoft Graph integration
 
-This guide covers connecting NexSight to a real Microsoft 365 tenant. Until these settings exist, NexSight runs only
-in clearly labelled demonstration mode. The **Sign in with Microsoft** button is disabled, and no simulated data
-is ever presented as live Teams data.
+This guide covers connecting NexSight to a real Microsoft 365 tenant. Until these settings exist, the
+**Sign in with Microsoft** button is disabled. No simulated data is ever presented as live Teams data, and with
+`NEXSIGHT_DEMO_MODE=false` (the default) there is no simulated data at all.
+
+## Quick setup: sign-in and "connect my Teams" (about 10 minutes)
+
+This is all that's needed for people to sign in, describe their role and connect their **own** Teams chats.
+
+**You need:** a Microsoft 365 work or school account that is allowed to register apps. If you don't have one, the
+free [Microsoft 365 Developer Program](https://developer.microsoft.com/microsoft-365/dev-program) sandbox (when
+your account qualifies) gives you a tenant where you are the administrator. A personal @outlook.com account can't
+use Teams chat APIs.
+
+1. Open <https://entra.microsoft.com> → **Identity → Applications → App registrations → New registration**.
+   - Name: `NexSight`.
+   - Supported account types: **Accounts in this organizational directory only**.
+   - Redirect URI: platform **Web**, value `http://localhost:8080/api/auth/callback` for a local Docker run.
+     In production use `https://<your-host>/api/auth/callback`. It must equal `NEXSIGHT_PUBLIC_API_URL` +
+     `/api/auth/callback` exactly.
+   - Click **Register**.
+2. On the app's **Overview** page, copy the **Application (client) ID** and the **Directory (tenant) ID**.
+3. **Certificates & secrets → Client secrets → New client secret.** Copy the secret's **Value** (not its ID). It is
+   shown only once.
+4. **API permissions → Add a permission → Microsoft Graph → Delegated permissions.** Add `User.Read`, `Chat.Read`,
+   `Team.ReadBasic.All` and `Channel.ReadBasic.All`. Each user can consent to these for themselves. If your
+   organisation blocks user consent, an administrator clicks **Grant admin consent** once.
+5. Optional, so people can also include **team channel messages**: add `ChannelMessage.Read.All` (delegated). An
+   administrator must click **Grant admin consent for <tenant>**. Users then use *My Microsoft Teams → Enable channel
+   messages*.
+6. Put the values in `.env` next to `docker-compose.yml`:
+
+   ```ini
+   NEXSIGHT_MS_TENANT_ID=<Directory (tenant) ID>
+   NEXSIGHT_MS_CLIENT_ID=<Application (client) ID>
+   NEXSIGHT_MS_CLIENT_SECRET=<secret Value>
+   NEXSIGHT_TOKEN_ENCRYPTION_KEY=<python -c "from cryptography.fernet import Fernet;print(Fernet.generate_key().decode())">
+   NEXSIGHT_BOOTSTRAP_ADMIN_EMAILS=you@your-institution.edu   # becomes IT administrator on first sign-in
+   ```
+
+7. Restart with `docker compose up -d --build`, open <http://localhost:8080> and choose **New here? Get started**.
+
+**What happens:** the person answers a few questions about their institution, position and what they handle.
+These answers stay in their browser until sign-in. They then click **Sign in with Microsoft & connect Teams**.
+Microsoft verifies them on its own page and asks them to allow the read-only permissions above.
+
+After that, NexSight:
+
+- saves their profile;
+- stores their Microsoft token cache, encrypted;
+- creates a personal source; and
+- synchronises their chats. It covers the last `NEXSIGHT_INITIAL_SYNC_DAYS` days, then keeps going every
+  `NEXSIGHT_SYNC_INTERVAL_MINUTES`.
+
+Only that person can read those conversations in NexSight. The self-described profile shapes their own view
+(subjects, areas of responsibility). **It never grants an institutional role.** Roles come only from Entra app roles,
+group mappings or an administrator (section 2).
+
+Common sign-in errors are explained on the page: AADSTS65001 means admin consent is required; AADSTS50011 means the
+redirect URI doesn't match.
 
 > **Verify against current Microsoft documentation.** Microsoft changes Teams API licensing and approval
 > requirements from time to time. The permissions below are those of the Graph **v1.0** endpoints NexSight
@@ -86,14 +142,21 @@ user with no resolvable role is *unverified* and sees no institutional data.
 | Permission | Used for | Admin consent |
 |---|---|---|
 | `openid`, `profile`, `offline_access`, `User.Read` | Sign-in, profile | No |
+| `Chat.Read`, `Team.ReadBasic.All`, `Channel.ReadBasic.All` | **Connect my Teams** (`intent=connect`): the person's own chats and the teams they belong to | No (unless user consent is disabled) |
 | `GroupMember.Read.All` | Group-overage fallback | **Yes** |
 | `Team.ReadBasic.All`, `Channel.ReadBasic.All` | Listing joined Teams and channels to connect | No |
 | `ChannelMessage.Read.All` | Delegated channel-message sync (the user's own Teams) | **Yes** |
 | `Chat.Read` | The signed-in owner's **own** chats (chat sources are delegated-only by design) | No |
 | `OnlineMeetingTranscript.Read.All` | Transcripts of meetings the signed-in user organised | **Yes** |
 
-Sync scopes are requested only when an administrator connects a delegated source (`/api/auth/login?intent=sync`,
-incremental consent). They are not requested at ordinary sign-in.
+Scopes are requested incrementally:
+
+| Intent | Requests | Who uses it |
+|---|---|---|
+| `signin` | `User.Read` | Returning users |
+| `connect` | `User.Read` plus the person's own chats and teams | Each person, from the get-started wizard |
+| `channels` | `connect` plus `ChannelMessage.Read.All` and `TeamMember.Read.All` | Each person, after admin consent |
+| `sync` | Administrator source scopes | Administrators connecting delegated sources |
 
 ### Application (daemon, organisation-wide sources)
 

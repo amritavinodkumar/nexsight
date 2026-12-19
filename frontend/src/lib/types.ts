@@ -1,4 +1,4 @@
-export type Experience = "institution" | "division" | "department" | "teacher" | "welfare" | "operations" | "it" | "unverified";
+export type Experience = "institution" | "division" | "department" | "teacher" | "welfare" | "operations" | "it" | "personal" | "unverified";
 
 export interface Me {
   user: { id: number; name: string; email: string; title: string | null; is_demo: boolean; mapping_verified: boolean };
@@ -10,6 +10,9 @@ export interface Me {
   divisions: { id: number; name: string }[];
   teaching: { subject: string; class: string; conversation_id: number | null }[];
   experience: Experience;
+  profile: Profile | null;
+  onboarding: { profile_complete: boolean; teams_connected: boolean; channels_enabled: boolean;
+                microsoft_configured: boolean; needs_onboarding: boolean };
   scope: { insight_scope: string; department_ids: number[] | null; conversations_readable: number;
            conversations_member: number; capabilities: string[]; teaching_conversations: number[] };
   nav: { key: string; label: string; path: string }[];
@@ -64,4 +67,26 @@ export interface DeptOverview {
   id: number; code: string; name: string; division: string | null; messages: number; concerns: number;
   concerns_prev: number; concern_change: number | null; pending_queries: number; stale_queries: number;
   open_issues: number; signals: number; high_signals: number;
+}
+
+export interface Profile {
+  preferred_name: string | null; institution_name: string | null; institution_type: string | null;
+  position: string | null; department: string | null; responsibilities: string[]; audiences: string[];
+  subjects: { subject: string; class: string | null }[]; notes: string | null; completed?: boolean; updated_at?: string | null;
+}
+
+export interface TeamsStatus {
+  microsoft_configured: boolean; connected: boolean; granted_scopes: string[]; chats_enabled: boolean;
+  channels_enabled: boolean; signed_in_with_microsoft: boolean;
+  source: { id: number; status: string; status_detail: string | null; enabled: boolean; chat_types: string[];
+            include_channels: boolean; last_synced_at: string | null } | null;
+  counts: { chats: number; channels: number; messages: number };
+  runs: { id: number; status: string; trigger: string; started_at: string; finished_at: string | null; messages_new: number;
+          conversations: number; error: string | null; log: { at: string; level: string; msg: string }[] }[];
+}
+
+export interface WaitingItem {
+  message_id: number; conversation_id: number; conversation: string; conversation_kind: string; sender: string | null;
+  text: string; asked_at: string; category: string; subject: string | null; matches_profile: boolean; urgency: number;
+  web_url: string | null; mentioned: boolean;
 }

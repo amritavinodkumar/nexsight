@@ -345,7 +345,12 @@ def answer(db: Session, scope: AccessScope, question: str) -> dict:
     final = draft
     role = scope.primary_role.name if scope.primary_role else "staff"
     if c.records:
-        out = llm.complete(question, c.records, draft, f"{role}; scope: {_scope_label(scope, c.depts)}")
+        from ..services.personal import profile_of, profile_summary
+        about = profile_summary(profile_of(db, scope.user.id))
+        persona = f"{role}; scope: {_scope_label(scope, c.depts)}"
+        if about:  # self-described; context for tone and relevance only, never a source of authority or facts
+            persona += f". Self-described profile (unverified): {about}"
+        out = llm.complete(question, c.records, draft, persona)
         if out:
             final = llm.strip_unknown_citations(out, {r["cid"] for r in c.records})
             engine = "llm"

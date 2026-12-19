@@ -8,6 +8,10 @@ The scope a request runs with is the INTERSECTION of:
   4. Application policy            - Conversation.policy (members | members_and_scope | insights_only).
 
 Every API query is filtered through this object; the frontend merely reflects it.
+
+Personal workspace: anyone who connects their own Microsoft Teams account may read and analyse the conversations
+Microsoft lists them as a member of (PERSONAL_CAPABILITIES). A self-described position in their profile does not
+change their scope; institutional scope still needs an administrator-verified role.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field
@@ -16,13 +20,15 @@ from sqlalchemy.orm import Session
 from . import models as m
 from .capabilities import WELFARE_CATEGORIES
 
+PERSONAL_CAPABILITIES = {"view_conversations", "use_assistant"}
+
 
 @dataclass
 class AccessScope:
     user: m.User
     roles: list[m.Role]
     capabilities: set[str]
-    insight_scope: str  # institution | division | department | self | none
+    insight_scope: str  # institution | division | department | operations | self | personal
     department_ids: set[int] | None  # None == every department (institution scope)
     division_ids: set[int] = field(default_factory=set)
     member_conversation_ids: set[int] = field(default_factory=set)
@@ -131,6 +137,10 @@ def build_scope(db: Session, user: m.User) -> AccessScope:
     caps: set[str] = set()
     for r in roles:
         caps.update(r.capabilities or [])
+    from ..services.personal import has_personal_source
+    personal = has_personal_source(db, user.id)
+    if personal:
+        caps |= PERSONAL_CAPABILITIES
 
     # ---- 3. responsibility assignments -> departments in scope
     insight_roles = [r for r in roles if any(c in (r.capabilities or []) for c in
@@ -138,7 +148,7 @@ def build_scope(db: Session, user: m.User) -> AccessScope:
                                               "view_department_insights"))]
     division_ids = {s.division_id for s in user.division_scopes}
     dept_ids: set[int] | None = set()
-    scope_level = "self" if roles else "none"
+    scope_level = "self" if roles else "personal"
     for r in sorted(roles, key=lambda r: _SCOPE_ORDER.get(r.scope_level, 9)):
         if r.scope_level == "institution" and ("view_institution_insights" in r.capabilities
                                                or "view_issues" in r.capabilities

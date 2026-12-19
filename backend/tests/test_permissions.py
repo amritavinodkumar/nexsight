@@ -11,7 +11,7 @@ def test_experiences_differ_by_identity(login):
     exp = {k: login(k).me["experience"] for k in
            ("principal", "dean", "hod_cse", "teacher", "welfare", "admin_officer", "it", "unmapped")}
     assert exp == {"principal": "institution", "dean": "division", "hod_cse": "department", "teacher": "teacher",
-                   "welfare": "welfare", "admin_officer": "operations", "it": "it", "unmapped": "unverified"}
+                   "welfare": "welfare", "admin_officer": "operations", "it": "it", "unmapped": "personal"}
 
 
 def test_navigation_is_role_specific(login):
@@ -20,7 +20,7 @@ def test_navigation_is_role_specific(login):
     assert "security" not in NAV(login("hod_cse")) and "pulse" in NAV(login("hod_cse"))
     assert "pulse" not in NAV(login("teacher")) and "queries" in NAV(login("teacher"))
     assert "conversations" not in NAV(login("welfare"))
-    assert NAV(login("unmapped")) == {"notifications", "settings"}
+    assert NAV(login("unmapped")) == {"overview", "teams", "notifications", "settings"}
 
 
 def test_unmapped_user_gets_no_institutional_data(login):

@@ -24,8 +24,12 @@ class Settings(BaseSettings):
     session_ttl_hours: int = 10
     cookie_secure: bool = False
 
-    # Demo mode: enables synthetic data and demonstration identities. Must be false in production.
-    demo_mode: bool = True
+    # Demo mode: enables synthetic data and demonstration identities. Off by default: NexSight shows only
+    # real data synchronised from Microsoft Teams. Must be false in production.
+    demo_mode: bool = False
+    # Comma-separated emails that receive the IT administrator role when they sign in with Microsoft
+    # (bootstraps a fresh installation; remove once roles are managed in Administration).
+    bootstrap_admin_emails: str = ""
 
     # Microsoft Entra ID / Graph
     ms_tenant_id: str | None = None  # a GUID, or "organizations" for multi-tenant
@@ -33,8 +37,14 @@ class Settings(BaseSettings):
     ms_client_secret: str | None = None
     ms_allowed_tenant_ids: str = ""  # comma-separated; empty = only ms_tenant_id
     ms_graph_base: str = "https://graph.microsoft.com/v1.0"
-    # Delegated scopes requested at sign-in. Admin-consent scopes are requested incrementally (see docs).
-    ms_login_scopes: str = "User.Read GroupMember.Read.All Team.ReadBasic.All Channel.ReadBasic.All"
+    # Delegated scopes. Sign-in asks only for the user's basic profile. "Connect Teams" adds scopes an ordinary
+    # user can consent to (their own chats, the teams and channels they belong to). Channel *messages* need
+    # tenant administrator consent and are requested separately. Add GroupMember.Read.All to ms_login_scopes only
+    # if an administrator has consented to it (needed for group-based role mapping when the token has no groups claim).
+    ms_login_scopes: str = "User.Read"
+    ms_connect_scopes: str = "User.Read Chat.Read Team.ReadBasic.All Channel.ReadBasic.All"
+    ms_channel_scopes: str = "ChannelMessage.Read.All TeamMember.Read.All"
+    # Used by administrator-managed delegated sources (Administration -> Data sources)
     ms_sync_scopes: str = "ChannelMessage.Read.All Chat.Read OnlineMeetingTranscript.Read.All"
     graph_webhook_client_state: str = "change-me-client-state"
     graph_subscription_minutes: int = 55
@@ -51,7 +61,7 @@ class Settings(BaseSettings):
 
     # Privacy
     message_retention_days: int = 180
-    institution_email_domains: str = "nexsight-demo.edu"
+    institution_email_domains: str = ""
     # Identifies student accounts among synchronised Teams members (matched against UPN/email)
     student_upn_regex: str = r"(^\d{4,}|\.stu@|@students?\.)"
     initial_sync_days: int = 60
@@ -64,6 +74,10 @@ class Settings(BaseSettings):
     @property
     def ms_configured(self) -> bool:
         return bool(self.ms_tenant_id and self.ms_client_id and self.ms_client_secret)
+
+    @property
+    def bootstrap_admins(self) -> set[str]:
+        return {e.strip().lower() for e in self.bootstrap_admin_emails.split(",") if e.strip()}
 
     @property
     def allowed_tenants(self) -> set[str]:

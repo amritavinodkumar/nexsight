@@ -363,8 +363,32 @@ def _wipe_demo(db: Session):
     demo_users = select(m.User.id).where(m.User.is_demo.is_(True))
     db.execute(delete(m.AuthSession).where(m.AuthSession.user_id.in_(demo_users)))
     db.execute(delete(m.AuditLog).where(m.AuditLog.user_id.in_(demo_users)))
-    db.execute(delete(m.User).where(m.User.is_demo.is_(True)))
+    # anything else created while exploring the demo (issues, comments, mappings, ...) still points at demo users
+    users = m.User.__table__
+    _delete_rows(db, m.Issue.__table__, m.Issue.created_by.in_(demo_users))  # raised by a demo identity = demo content
+    _delete_rows(db, users, users.c.is_demo.is_(True))
     db.flush()
+
+
+def _delete_rows(db: Session, table, where, depth: int = 0) -> None:
+    """Delete rows and, first, whatever references them: nullable references are cleared, rows that cannot exist
+    without the parent are deleted recursively (unless the database already cascades)."""
+    from sqlalchemy import update
+    if depth > 8:
+        raise RuntimeError(f"reference chain too deep at {table.name}")
+    for child in m.Base.metadata.sorted_tables:
+        for fk in child.foreign_keys:
+            if fk.column.table is not table or (fk.ondelete or "").upper() == "CASCADE":
+                continue
+            col = fk.parent
+            cond = col.in_(select(fk.column).where(where))
+            if child is table:  # self-reference
+                db.execute(update(child).where(cond).values({col.name: None}))
+            elif col.nullable or (fk.ondelete or "").upper() == "SET NULL":
+                db.execute(update(child).where(cond).values({col.name: None}))
+            else:
+                _delete_rows(db, child, cond, depth + 1)
+    db.execute(delete(table).where(where))
 
 
 def update_parent_null():
@@ -373,10 +397,20 @@ def update_parent_null():
 
 
 def ensure_reference_data(db: Session) -> None:
+    """Data every installation needs: role definitions and default settings. No institutional structure is invented
+    here; departments and divisions of a real institution are created by its administrator."""
     for r in DEFAULT_ROLES:
         role = db.scalar(select(m.Role).where(m.Role.key == r["key"]))
         if not role:
             db.add(m.Role(is_system=True, **r))
+    db.flush()
+    if not db.get(m.AppSetting, "retention"):
+        db.add(m.AppSetting(key="retention", value={"message_days": 180, "purge_redacts_only": True}))
+    db.flush()
+
+
+def ensure_demo_structure(db: Session) -> None:
+    """Divisions and departments of the fictional demonstration institution."""
     for code, name in DIVISIONS:
         if not db.scalar(select(m.Division).where(m.Division.code == code)):
             db.add(m.Division(code=code, name=name))
@@ -386,9 +420,40 @@ def ensure_reference_data(db: Session) -> None:
         if not db.scalar(select(m.Department).where(m.Department.code == code)):
             db.add(m.Department(code=code, name=name, division_id=divs[div].id))
     db.flush()
-    if not db.get(m.AppSetting, "retention"):
-        db.add(m.AppSetting(key="retention", value={"message_days": 180, "purge_redacts_only": True}))
-    db.flush()
+
+
+def purge_demo(db: Session) -> dict:
+    """Remove every demonstration record, including the fictional departments, mappings and identities.
+    Records synchronised from Microsoft are never touched."""
+    from sqlalchemy import func
+    before = db.scalar(select(func.count(m.Message.id)).where(m.Message.is_demo.is_(True))) or 0
+    _wipe_demo(db)
+    db.execute(delete(m.GroupRoleMapping).where(m.GroupRoleMapping.group_name.like("%(demo)")))
+    removed_depts = []
+    for code, _name, _div in DEPARTMENTS:
+        d = db.scalar(select(m.Department).where(m.Department.code == code))
+        if not d:
+            continue
+        sp = db.begin_nested()
+        try:
+            db.delete(d)
+            db.flush()
+            sp.commit()
+            removed_depts.append(code)
+        except Exception:  # referenced by live data or an administrator's mapping: keep it
+            sp.rollback()
+    for code, _name in DIVISIONS:
+        v = db.scalar(select(m.Division).where(m.Division.code == code))
+        if v:
+            sp = db.begin_nested()
+            try:
+                db.delete(v)
+                db.flush()
+                sp.commit()
+            except Exception:
+                sp.rollback()
+    db.commit()
+    return {"demo_messages_removed": before, "departments_removed": removed_depts}
 
 
 def seed_demo(db: Session, seed: int = 7) -> dict:
@@ -397,6 +462,7 @@ def seed_demo(db: Session, seed: int = 7) -> dict:
     now = m.utcnow().replace(second=0, microsecond=0)
     _wipe_demo(db)
     ensure_reference_data(db)
+    ensure_demo_structure(db)
     roles = {r.key: r for r in db.scalars(select(m.Role))}
     divs = {d.code: d for d in db.scalars(select(m.Division))}
     depts = {d.code: d for d in db.scalars(select(m.Department))}

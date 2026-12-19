@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, FlaskConical, ShieldCheck, Lock, KeyRound, Users } from "lucide-react";
+import { ArrowRight, FlaskConical, ShieldCheck, Lock, KeyRound, Users, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 import clsx from "clsx";
 import { api, setCsrf } from "../lib/api";
 import { Logo } from "../components/Layout";
@@ -54,7 +55,7 @@ export default function Login() {
         <div className="panel w-full max-w-[480px] p-6 md:p-8 !rounded-[28px]">
           <div className="lg:hidden mb-6 flex items-center gap-3"><Logo size={36} /><span className="font-display text-lg font-bold tracking-tight">NexSight</span></div>
           <h2 className="text-[30px] font-medium tracking-tight">Sign in</h2>
-          <p className="mt-1 text-sm text-muted">Use your institutional Microsoft account.</p>
+          <p className="mt-1 text-sm text-muted">Use the Microsoft account you use for Teams.</p>
           {err && <div className="mt-4 rounded-lg border border-rose/30 bg-rose/8 px-3 py-2 text-sm text-rose">Sign-in failed: {err.replace(/_/g, " ")}</div>}
 
           <a href={cfg.data?.microsoft_configured ? "/api/auth/login" : undefined} aria-disabled={!cfg.data?.microsoft_configured}
@@ -62,6 +63,9 @@ export default function Login() {
               cfg.data?.microsoft_configured ? "bg-ink text-canvas hover:bg-ink/85" : "bg-raised text-faint cursor-not-allowed")}>
             <MsLogo /> Sign in with Microsoft
           </a>
+          <Link to="/welcome" className="mt-3 flex items-center justify-center gap-2 rounded-full border border-line-strong/70 px-4 py-3 text-sm font-semibold hover:bg-raised transition">
+            <Sparkles size={15} className="text-lav" />New here? Get started
+          </Link>
           {cfg.data && !cfg.data.microsoft_configured && (
             <p className="mt-2 flex items-start gap-2 text-xs text-faint"><KeyRound size={13} className="mt-0.5 shrink-0" />
               Microsoft Entra ID is not configured on this server. An administrator must register the app and set the tenant, client ID and secret — see the Microsoft integration guide.</p>)}
@@ -97,6 +101,6 @@ export default function Login() {
   );
 }
 
-function MsLogo() {
+export function MsLogo() {
   return <svg width="18" height="18" viewBox="0 0 21 21" aria-hidden><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>;
 }

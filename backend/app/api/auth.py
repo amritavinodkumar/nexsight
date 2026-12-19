@@ -1,4 +1,5 @@
 import json
+import re
 from urllib.parse import urlencode
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -13,7 +14,7 @@ from ..core.audit import audit
 from ..core.crypto import encrypt, decrypt
 from ..core.security import create_session, destroy_session, get_ctx, Ctx
 from ..services.identity import resolve_identity
-from ..services import tokens
+from ..services import tokens, personal
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 FLOW_COOKIE = "nexsight_oauth_flow"
@@ -30,16 +31,30 @@ def _redirect_uri() -> str:
     return get_settings().public_api_url.rstrip("/") + "/api/auth/callback"
 
 
+INTENTS = ("signin", "connect", "channels", "sync")
+
+
+def _scopes_for(intent: str) -> list[str]:
+    s = get_settings()
+    scopes = s.ms_login_scopes.split()
+    if intent in ("connect", "channels"):  # the person's own chats, teams and channels (user-consentable)
+        scopes += s.ms_connect_scopes.split()
+    if intent == "channels":  # channel messages: needs tenant administrator consent
+        scopes += s.ms_channel_scopes.split()
+    if intent == "sync":  # administrator-managed delegated data sources
+        scopes += s.ms_sync_scopes.split()
+    return sorted(set(scopes))
+
+
 @router.get("/login")
 def login(request: Request, intent: str = "signin"):
     s = get_settings()
     if not s.ms_configured:
         raise HTTPException(503, "Microsoft sign-in is not configured on this server")
-    scopes = s.ms_login_scopes.split()
-    if intent == "sync":  # incremental consent for message access (some scopes need admin consent)
-        scopes += s.ms_sync_scopes.split()
-    flow = tokens.msal_app().initiate_auth_code_flow(scopes, redirect_uri=_redirect_uri(),
-                                                      prompt="select_account" if intent == "signin" else None)
+    if intent not in INTENTS:
+        raise HTTPException(400, "Unknown sign-in intent")
+    flow = tokens.msal_app().initiate_auth_code_flow(_scopes_for(intent), redirect_uri=_redirect_uri(),
+                                                      prompt="select_account" if intent in ("signin", "connect") else None)
     resp = RedirectResponse(flow["auth_uri"])
     resp.set_cookie(FLOW_COOKIE, encrypt(json.dumps({**flow, "intent": intent})), max_age=600, httponly=True,
                     secure=s.cookie_secure, samesite="lax", path="/api/auth")
@@ -76,9 +91,13 @@ def callback(request: Request, db: Session = Depends(get_db)):
     app = tokens.msal_app(cache)
     result = app.acquire_token_by_auth_code_flow(flow, dict(request.query_params))
     if "error" in result:
-        audit(db, None, "auth.failed", detail=result.get("error_description", result["error"])[:300])
+        desc = result.get("error_description", result["error"]) or ""
+        audit(db, None, "auth.failed", detail=desc[:300])
         db.commit()
-        return RedirectResponse(f"{s.frontend_url}/login?error={result['error']}")
+        code = re.search(r"AADSTS\d+", desc)
+        q = urlencode({"error": result["error"], **({"code": code.group(0)} if code else {}), "intent": intent})
+        page = "welcome" if intent in ("connect", "channels") else "login"
+        return RedirectResponse(f"{s.frontend_url}/{page}?{q}")
     claims = result.get("id_token_claims", {})
     tid, oid = claims.get("tid"), claims.get("oid")
     if s.allowed_tenants and tid not in s.allowed_tenants:
@@ -112,9 +131,21 @@ def callback(request: Request, db: Session = Depends(get_db)):
     user.last_login_at = m.utcnow()
     db.flush()
     report = resolve_identity(db, user, claims.get("roles", []), groups)
-    tokens.save_cache(db, user.id, cache, result.get("scope", "").split() if isinstance(result.get("scope"), str)
-                      else result.get("scope"))
-    resp = RedirectResponse(f"{s.frontend_url}/{'admin/sources' if intent == 'sync' else ''}")
+    if email in s.bootstrap_admins:  # first administrator of a fresh installation
+        it = db.scalar(select(m.Role).where(m.Role.key == "it_admin"))
+        if it and not db.scalar(select(m.UserRole).where(m.UserRole.user_id == user.id, m.UserRole.role_id == it.id)):
+            db.add(m.UserRole(user_id=user.id, role_id=it.id, source="bootstrap"))
+            report["bootstrap_admin"] = True
+        user.mapping_verified = True
+    tokens.save_cache(db, user.id, cache, personal.normalise_scopes(result.get("scope")))
+    target = {"sync": "admin/sources", "connect": "welcome?connected=1", "channels": "my-teams?channels=1"}.get(intent, "")
+    if intent in ("connect", "channels"):
+        src = personal.ensure_personal_source(db, user)
+        db.flush()
+        from ..tasks import dispatch
+        db.commit()
+        dispatch("sync_source", src.id, "manual")
+    resp = RedirectResponse(f"{s.frontend_url}/{target}")
     create_session(db, resp, user, "entra", {"tid": tid, "oid": oid, "roles": claims.get("roles", []),
                                              "groups_count": len(groups), "resolution": report})
     resp.delete_cookie(FLOW_COOKIE, path="/api/auth")

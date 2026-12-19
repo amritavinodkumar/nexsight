@@ -18,11 +18,11 @@ humans in the loop for every judgement.
 | Welfare officer | Wellbeing signals and conduct flags for human review, with content blurred by default |
 | Administrative officer | The operational issue queue (infrastructure and administration) |
 | IT administrator | Identity mapping, data sources and sync, scam/phishing flags, audit, retention |
-| Signed in but unmapped | Nothing institutional until an administrator verifies the mapping |
+| Signed in, no role yet | Their **own** connected Teams chats, analysed against the role they described; nothing institutional until an administrator maps a role |
 
 ---
 
-## Quick start (Docker, demonstration mode)
+## Quick start (Docker)
 
 ```bash
 cp .env.example .env
@@ -32,12 +32,15 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open <http://localhost:8080> and choose a demonstration identity. First boot creates the schema and seeds the
-synthetic **"NexSight Institute of Technology"**: 6 departments, ~24 staff, ~150 students, 24 conversations and ~520
-messages. Seeding takes about 2 seconds.
+Open <http://localhost:8080>. By default NexSight runs in **live mode** with no sample data. People choose
+**Get started**, describe their role and responsibilities, then **sign in with Microsoft**. NexSight then reads
+their own Teams chats and analyses them. Sign-in needs a Microsoft Entra app registration: follow the 10-minute
+[quick setup](docs/MICROSOFT_INTEGRATION.md#quick-setup-sign-in-and-connect-my-teams-about-10-minutes) and put the
+tenant ID, client ID and secret in `.env`.
 
-Demonstration mode needs **no Microsoft credentials and no AI API key**. Everything it shows is labelled
-*Demonstration data*. Every figure is computed from the seeded records; nothing is random or hard-coded.
+**Demonstration mode (optional).** To explore without Microsoft, set `NEXSIGHT_DEMO_MODE=true`. NexSight then seeds
+a synthetic institution with demo identities, and everything it shows is labelled *Demonstration data*. When you
+switch back to `false`, the next start removes all demonstration data (`python -m app.cli purge-demo`).
 
 Services: `db` (PostgreSQL 16 + pgvector), `redis`, `api` (FastAPI), `worker` and `beat` (Celery), and `web`
 (nginx serving the SPA and proxying `/api`).
@@ -52,7 +55,7 @@ cd backend && python -m venv .venv && .venv/bin/pip install -r requirements.txt 
 ```
 
 ```bash
-cd backend && .venv/bin/python -m app.cli seed-demo && .venv/bin/uvicorn app.main:app --reload --port 8000
+cd backend && NEXSIGHT_DEMO_MODE=true .venv/bin/python -m app.cli seed-demo && NEXSIGHT_DEMO_MODE=true .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
 ```bash
@@ -62,7 +65,7 @@ cd frontend && npm install && npm run dev
 Open <http://localhost:5173>. Vite proxies `/api` to port 8000. With the default `NEXSIGHT_TASK_BACKEND=inline`,
 background jobs run in-process, so neither Redis nor Celery is needed for development.
 
-Management commands: `python -m app.cli init | seed-demo [--if-empty] | process [--full] | escalate | purge`.
+Management commands: `python -m app.cli init | seed-demo [--if-empty] | purge-demo [--force] | process [--full] | escalate | purge`.
 
 ## Tests
 

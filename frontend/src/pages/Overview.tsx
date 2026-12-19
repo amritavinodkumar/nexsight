@@ -8,6 +8,7 @@ import { ActivityArea, Donut, HeatMatrix, IssueFlow, donutColor } from "../compo
 import { Badge, Empty, ErrorState, PageSkeleton, Panel, SegmentBar, StatCard, StatusBadge, Note, Trend, statusLabel } from "../components/ui";
 import { DeptLanes, IssueLine, QueryItem, SignalRow } from "../components/widgets";
 import { ago, catColor, dateTime, plural } from "../lib/format";
+import { PersonalDesk } from "./Personal";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Dash = any;
@@ -18,7 +19,7 @@ const CAT_LABELS: Record<string, string> = {
   infrastructure: "Infrastructure problem", administrative: "Administrative issue", communication_gap: "Communication gap",
 };
 
-function firstName(me: Me) {
+export function firstName(me: Me) {
   const n = me.user.name.split(" ");
   return n[0].endsWith(".") ? n.slice(0, 2).join(" ") : n[0];
 }
@@ -39,12 +40,13 @@ export default function Overview() {
     case "welfare": return <WelfareDesk me={me} d={data} />;
     case "operations": return <OperationsDesk me={me} d={data} />;
     case "it": return <PlatformDesk me={me} d={data} />;
+    case "personal": return <PersonalDesk me={me} d={data} />;
     default: return null;
   }
 }
 
 /* ============================================================== shared hero + briefing */
-function Hero({ me, d, lens, children }: { me: Me; d: Dash; lens: string; children?: React.ReactNode }) {
+export function Hero({ me, d, lens, children }: { me: Me; d: Dash; lens: string; children?: React.ReactNode }) {
   return (
     <section className="animate-rise">
       <h1 className="text-[34px] md:text-[46px] leading-[1.05] font-medium tracking-[-0.03em]">Welcome back, {firstName(me)}!</h1>

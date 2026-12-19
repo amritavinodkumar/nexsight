@@ -83,6 +83,35 @@ class User(Base):
     teaching: Mapped[list["TeachingAssignment"]] = relationship(cascade="all, delete-orphan")
 
 
+class UserProfile(Base):
+    """What the person told NexSight about their work. Used ONLY as context for analysis and the assistant:
+    a self-described position never grants access (access comes from Microsoft + administrator-verified roles)."""
+    __tablename__ = "user_profiles"
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    preferred_name: Mapped[str | None] = mapped_column(String(80))
+    institution_name: Mapped[str | None] = mapped_column(String(200))
+    institution_type: Mapped[str | None] = mapped_column(String(32))
+    position: Mapped[str | None] = mapped_column(String(120))
+    department: Mapped[str | None] = mapped_column(String(160))
+    responsibilities: Mapped[list] = mapped_column(JSON, default=list)  # keys from PROFILE_RESPONSIBILITIES
+    audiences: Mapped[list] = mapped_column(JSON, default=list)  # who usually messages them
+    subjects: Mapped[list] = mapped_column(JSON, default=list)  # [{"subject": "DBMS", "class": "CSE 3rd year"}]
+    notes: Mapped[str | None] = mapped_column(Text)
+    completed_at: Mapped[datetime | None] = ts(True, False)
+    updated_at: Mapped[datetime] = ts()
+
+
+class PersonalItemState(Base):
+    """A person's own decision on a message NexSight thinks may need their reply (never shared, never inferred)."""
+    __tablename__ = "personal_item_states"
+    __table_args__ = (UniqueConstraint("user_id", "message_id"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
+    state: Mapped[str] = mapped_column(String(16))  # handled | not_for_me
+    at: Mapped[datetime] = ts()
+
+
 class UserRole(Base):
     __tablename__ = "user_roles"
     __table_args__ = (UniqueConstraint("user_id", "role_id"),)
